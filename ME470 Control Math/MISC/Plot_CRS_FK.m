@@ -51,9 +51,7 @@ O0_6 = H0_6*[0; 0; 0; 1];
 
 P0 = O0_6; % End-effector position w.r.t world frame
 % displacement in y dir (ref figure) P0 = H0_3*P3
-
-% End-effectir Position & Orientation
-P0 = H0_6(1:3,4);
+% end effector rotation
 R0_6 = H0_6(1:3,1:3);
 
 % End-effector axes expressed in frame 0
