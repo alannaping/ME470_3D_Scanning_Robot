@@ -1,14 +1,88 @@
+
+
 % Plots
 
 %temp joint angles
 q = [0 -pi/3 0 pi/6 pi/2 -pi/4];
 %temp DH params
-a = [0.05, 1];
-d = [0.05, 1, 0.75];
+a = [0.05, 1.0];
+d = [0.05, 0.75, 0.05];
 
 
 FK = CRS_FK(q, a, d);
 %takes in joint angles (q) and DH Params (a, d) in order to compute FK
+
+%% Desired scan point
+
+target = [0.4397;
+          0.1397;
+          0.1397];
+
+%% Desired camera position
+
+distance = 1.5;
+
+camera_pos = target + [0;
+                       -distance;
+                       0];
+
+%% Camera pointing direction
+
+z_cam = target - camera_pos;
+z_cam = z_cam / norm(z_cam);
+
+%% Camera orientation
+
+up = [0;0;1];
+
+x_cam = cross(up,z_cam);
+x_cam = x_cam / norm(x_cam);
+
+y_cam = cross(z_cam,x_cam);
+y_cam = y_cam / norm(y_cam);
+
+%% Desired rotation
+
+R_des = [x_cam y_cam z_cam];
+
+%% Desired camera pose
+
+T_des = [R_des camera_pos;
+         0 0 0 1];
+
+%% Initial joint configuration
+
+q_init = [0;
+          -pi/3;
+          0;
+          pi/6;
+          pi/2;
+          -pi/4];
+
+%% Solve IK
+
+q = CRS_IK(T_des,q_init,a,d);
+
+%% Verify with FK
+
+FK = CRS_FK(q,a,d);
+
+disp("Desired position:")
+disp(T_des(1:3,4))
+
+disp("Actual position:")
+disp(FK.P0)
+
+disp("Position error:")
+disp(FK.P0 - T_des(1:3,4))
+
+disp("Desired rotation:")
+disp(R_des)
+
+disp("Actual rotation:")
+disp(FK.R0_6)
+
+
 
 %% Camera Ideal Line (150cm)
 
@@ -128,4 +202,20 @@ zlabel('Z_0 (m)')
 
 %% Box
 
-box_size = 11*0.0254; ()
+V = [b_o(1), b_o(2), b_o(3);
+     b_o(1)+box_size, b_o(2), b_o(3);
+     b_o(1)+box_size, b_o(2)+box_size, b_o(3);
+     b_o(1), b_o(2)+box_size, b_o(3);
+     b_o(1), b_o(2), b_o(3)+box_size;
+     b_o(1)+box_size, b_o(2), b_o(3)+box_size;
+     b_o(1)+box_size, b_o(2)+box_size, b_o(3)+box_size;
+     b_o(1), b_o(2)+box_size, b_o(3)+box_size;]; % box vertices
+F = [1 2 3 4;
+     5 6 7 8;
+     1 2 6 5;
+     2 3 7 6;
+     3 4 8 7;
+     4 1 5 8];
+% Draw box
+patch('Vertices',V,'Faces',F,'FaceColor',[0.7 0.7 0.7],'FaceAlpha',0.35,'EdgeColor','k','LineWidth',1.5);
+

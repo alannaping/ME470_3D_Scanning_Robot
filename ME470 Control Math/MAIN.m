@@ -1,14 +1,100 @@
+
+
 % Plots
 
 %temp joint angles
 q = [0 -pi/3 0 pi/6 pi/2 -pi/4];
 %temp DH params
-a = [0.05, 1];
-d = [0.05, 1, 0.75];
+a = [0.1, 1.0];
+d = [0.05, 0.75, 0.1];
+
 
 
 FK = CRS_FK(q, a, d);
 %takes in joint angles (q) and DH Params (a, d) in order to compute FK
+
+%% Desired scan point
+
+box_size = 11*0.0254;       % 11 inches = 0.2794 m
+b_o = [0.5, 0.50, 0.00];    % bottom-front-left corner of box
+
+% Center of the box
+target = [b_o(1) + box_size/2;
+          b_o(2);
+          b_o(3) + box_size/2];
+
+%% Desired camera position
+
+distance = 1.5;
+
+% Choose any convenient direction from the box to the camera
+view_dir = [0;
+            -1;
+             0];
+
+view_dir = view_dir / norm(view_dir);
+
+% Camera is exactly 1.5 m from target
+camera_pos = target + distance * view_dir;
+
+%% Camera pointing direction
+
+% Camera looks from camera toward the target
+z_cam = target - camera_pos;
+z_cam = z_cam / norm(z_cam);
+
+%% Camera orientation
+
+% Choose an arbitrary "up" direction
+up = [0;0;1];
+
+x_cam = cross(up,z_cam);
+x_cam = x_cam / norm(x_cam);
+
+y_cam = cross(z_cam,x_cam);
+y_cam = y_cam / norm(y_cam);
+
+%% Desired camera pose
+
+R_des = [x_cam y_cam z_cam];
+
+T_des = [R_des camera_pos;
+         0 0 0 1];
+
+%% Initial joint configuration
+
+q_init = [0;
+          -pi/3;
+          0;
+          pi/6;
+          pi/2;
+          -pi/4];
+
+%% Solve IK
+
+q = CRS_IK(T_des,q_init,a,d);
+
+%% Verify with FK
+
+FK = CRS_FK(q,a,d);
+
+disp("Desired position:")
+disp(T_des(1:3,4))
+
+disp("Actual position:")
+disp(FK.P0)
+
+disp("Position error:")
+disp(FK.P0 - T_des(1:3,4))
+
+%{
+disp("Desired rotation:")
+disp(R_des)
+
+disp("Actual rotation:")
+disp(FK.R0_6)
+%}
+
 
 %% Camera Ideal Line (150cm)
 
@@ -128,8 +214,6 @@ zlabel('Z_0 (m)')
 
 %% Box
 
-box_size = 11*0.0254; % 11 inches
-b_o = [0.75, 0, 0]; % because the robot is at the origin, moving the box
 V = [b_o(1), b_o(2), b_o(3);
      b_o(1)+box_size, b_o(2), b_o(3);
      b_o(1)+box_size, b_o(2)+box_size, b_o(3);
@@ -146,3 +230,4 @@ F = [1 2 3 4;
      4 1 5 8];
 % Draw box
 patch('Vertices',V,'Faces',F,'FaceColor',[0.7 0.7 0.7],'FaceAlpha',0.35,'EdgeColor','k','LineWidth',1.5);
+
