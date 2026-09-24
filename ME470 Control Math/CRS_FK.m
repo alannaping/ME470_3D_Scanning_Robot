@@ -7,6 +7,8 @@ function FK = CRS_FK(q, a, d)
 
 % q: 6x1 column vector: joint coordinates (all units of radians)
 
+distance = 0.3;
+
 a1 = a(1);
 a2 = a(2); % filler vars
 d1 = d(1);
@@ -41,7 +43,8 @@ O0_4 = H0_4*[0; 0; 0; 1];
 O0_5 = H0_5*[0; 0; 0; 1];
 O0_6 = H0_6*[0; 0; 0; 1];
 
-P0 = O0_6; % End-effector position w.r.t world frame
+P0 = O0_6; 
+% End-effector position + camera distance w.r.t world frame
 % displacement in y dir (ref figure) P0 = H0_3*P3
 % end effector rotation
 R0_6 = H0_6(1:3,1:3);
