@@ -1,21 +1,30 @@
 % Plots Robot Arm
+% Does not account for camera's ability to scan at an angle
+% Current target is side center of the box
 
-%temp joint angles
-q = [0 -pi/3 0 pi/6 pi/2 -pi/4]; % arbitrary starting angle (if changed may change solved pose)
-%temp DH params
-a = [0.1, 1.0]; % link 1 & 2 lengths (m)
-d = [0.05, 0.75, 0.1]; % link 3, 4, 5 lengths (m)
+%% INITAL JOINT CONFIG
+% (changing this will change the pose the IK solves for)
 
+q_init = [0;
+          0;
+          0;
+          -pi/2;
+          0;
+          0];
+
+%% DH PARAMS
+% change based on workspace ratio calculations
+a = [0.078, 1.0]; % link 1 & 2 lengths (m)
+d = [0.05, 0.295, 0.215]; % link 3, 4, 5 lengths (m)
 
 FK = CRS_FK(q, a, d);
 %takes in joint angles (q) and DH Params (a, d) in order to compute FK
 
 %% Desired scan point on box
-
 box_size = 11*0.0254;
 
-b_o = [0.5;
-       -0.4;
+b_o = [0.5-0.1397;
+       -0.1397;
         0.0]; 
 % for some reason placing it in the positive y quadrant leads to solving
 % for the camera line thru the joint
@@ -27,12 +36,9 @@ target = [b_o(1) + box_size/2;
 
 
 %% Camera distance
-
 distance = 0.30;
 
-
 %% Desired Z6 direction
-
 % Camera is on the -Y side of the box.
 % Therefore it looks in +Y toward the box.
 
@@ -44,7 +50,6 @@ z6_des = z6_des / norm(z6_des);
 
 
 %% Desired X6 and Y6 directions
-
 up = [0;
       0;
       1];
@@ -57,16 +62,10 @@ y6_des = y6_des/norm(y6_des);
 
 
 %% Desired rotation matrix
-
 R06_des = [x6_des y6_des z6_des];
 
 
 %% Desired Joint 6 position
-
-% Target = Joint 6 + distance*Z6
-%
-% Therefore:
-%
 % Joint 6 = Target - distance*Z6
 
 camera_pos_des = target - distance*z6_des;
@@ -77,23 +76,11 @@ camera_pos_des = target - distance*z6_des;
 T06_des = [R06_des camera_pos_des;
            0 0 0 1];
 
-
-% Initial joint configuration
-
-q_init = [0;
-          -pi/3;
-           0;
-           pi/6;
-           pi/2;
-          -pi/4];
-
 % Solve IK
 q = CRS_IK(T06_des,q_init,a,d);
 
-
 % Forward kinematics
 FK = CRS_FK(q,a,d);
-
 
 %% Actual Joint 6 position
 
@@ -105,21 +92,15 @@ camera_pos_actual = FK.O0_6;
 z6_actual = FK.z6;
 z6_actual = z6_actual/norm(z6_actual);
 
-
 %% Calculate LOS endpoint
-
 LOS_end_actual = camera_pos_actual + distance*z6_actual;
 
 
 %% Errors
-
 position_error = camera_pos_actual - camera_pos_des;
-
 LOS_error = LOS_end_actual - target;
 
-
 %% Display results
-
 disp("Target:")
 disp(target)
 
@@ -248,7 +229,6 @@ plot3([camera_pos(1) center(1)],[camera_pos(2) center(2)],[camera_pos(3) center(
 % center of viewing area
 plot3(center(1),center(2),center(3),'go','MarkerFaceColor','r','MarkerSize',2);
 %text(center(1),center(2),center(3),'  30 cm','Color','g','FontSize',12);
-
 
 % Configure the axes
 axis equal % Important! Scales all three axis the same so the robot isn't squished and stretched

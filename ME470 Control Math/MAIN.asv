@@ -3,8 +3,11 @@
 %temp joint angles
 q = [0 -pi/3 0 pi/6 pi/2 -pi/4]; % arbitrary starting angle (if changed may change solved pose)
 %temp DH params
-a = [0.1, 1.0]; % link 1 & 2 lengths (m)
-d = [0.05, 0.75, 0.1]; % link 3, 4, 5 lengths (m)
+a = [0.078, 1.0]; % link 1 & 2 lengths (m)
+d = [0.05, 0.295, 0.215]; % link 3, 4, 5 lengths (m)
+
+% a = [0.1, 1.0]; % link 1 & 2 lengths (m)
+% d = [0.05, 0.5, 0.1]; % link 3, 4, 5 lengths (m)
 
 
 FK = CRS_FK(q, a, d);
@@ -14,9 +17,11 @@ FK = CRS_FK(q, a, d);
 
 box_size = 11*0.0254;
 
-b_o = [0.5;
-       -0.5;
-        0.0];
+b_o = [0.6;
+       -0.3;
+        0.0]; 
+% for some reason placing it in the positive y quadrant leads to solving
+% for the camera line thru the joint
 
 % Point on front face of box
 target = [b_o(1) + box_size/2;
@@ -76,23 +81,20 @@ T06_des = [R06_des camera_pos_des;
            0 0 0 1];
 
 
-%% Initial joint configuration
+% Initial joint configuration
 
 q_init = [0;
-          -pi/3;
-           0;
-           pi/6;
-           pi/2;
-          -pi/4];
+          0;
+          0;
+          -pi/2;
+          0;
+          0];
 
-
-%% Solve IK
-
+% Solve IK
 q = CRS_IK(T06_des,q_init,a,d);
 
 
-%% Forward kinematics
-
+% Forward kinematics
 FK = CRS_FK(q,a,d);
 
 
