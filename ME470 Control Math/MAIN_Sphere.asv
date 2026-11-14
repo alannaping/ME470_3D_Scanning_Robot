@@ -14,26 +14,40 @@ q_init = [0;
 
 %% DH PARAMS
 % change based on workspace ratio calculations
-a = [0.078, 1.0]; % link 1 & 2 lengths (m)
-d = [0.05, 0.295, 0.215]; % link 3, 4, 5 lengths (m)
+% total reach .94 m (with a SF)
+% theoretical reach 1.1m 65% 20% and 15% split with the last three
+% pegboard table is included for the demo due to being a raised height, and
+% object is on the table. 
+b_height = 0.0127;
 
-FK = CRS_FK(q, a, d);
-%takes in joint angles (q) and DH Params (a, d) in order to compute FK
+a = [0.074048, 0.616]; % link 1 x-offset & 2 lengths (m)
+d = [0.141675 + b_height, 0.184, 0.141]; % link 1 y-offset + pegboard thickness, 3, 4 lengths (m)
 
-%% Desired scan point on box
+%% Sphere representing object + scan radius
+radius = 11*0.0254 + 0.3; % max object size + scanning distance
+
+[X, Y, Z] = sphere;
+x_s = X*radius;
+y_s = Y*radius;
+z_s = Z*radius;
+ox = 0.5;
+oy = 0;
+oz = 0.1397;
+sphere_center = [ox;
+                 oy;
+                 oz];
+
+%% Box
 box_size = 11*0.0254;
 
 b_o = [0.5-0.1397;
        -0.1397;
         0.0]; 
-% for some reason placing it in the positive y quadrant leads to solving
-% for the camera line thru the joint
 
-% Point on front face of box
-target = [b_o(1) + box_size/2;
-          b_o(2);
-          b_o(3) + box_size/2];
-
+%% TARGET - Chosen from the box
+target = [0.259186;
+          -0.331452;
+          0.549398];
 
 %% Camera distance
 distance = 0.30;
@@ -68,7 +82,7 @@ R06_des = [x6_des y6_des z6_des];
 %% Desired Joint 6 position
 % Joint 6 = Target - distance*Z6
 
-camera_pos_des = target - distance*z6_des;
+camera_pos_des = target;
 
 
 %% Desired Joint 6 transformation
@@ -238,6 +252,7 @@ ylabel('Y_0 (m)')
 zlabel('Z_0 (m)')
 
 %% Box
+surf(x_s + ox, y_s + oy, z_s + oz, FaceColor="none");
 
 V = [b_o(1), b_o(2), b_o(3);
      b_o(1)+box_size, b_o(2), b_o(3);

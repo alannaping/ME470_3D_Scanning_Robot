@@ -8,7 +8,7 @@ close all;
 
 %% MODIFY THESE
 %% Desired hemisphere workspace radius [m]
-R_desired = 0.65;
+R_desired = 0.8;
 
 % Number of random joint configurations used for each candidate
 N_workspace = 3000;

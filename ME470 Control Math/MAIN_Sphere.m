@@ -1,87 +1,9 @@
 % Plots Robot Arm
+% Does not account for camera's ability to scan at an angle
+% Current target is side center of the box
 
-%temp joint angles
-q = [0 -pi/3 0 pi/6 pi/2 -pi/4]; % arbitrary starting angle (if changed may change solved pose)
-%temp DH params
-a = [0.078, 1.0]; % link 1 & 2 lengths (m)
-d = [0.05, 0.295, 0.215]; % link 3, 4, 5 lengths (m)
-
-% a = [0.1, 1.0]; % link 1 & 2 lengths (m)
-% d = [0.05, 0.5, 0.1]; % link 3, 4, 5 lengths (m)
-
-
-FK = CRS_FK(q, a, d);
-%takes in joint angles (q) and DH Params (a, d) in order to compute FK
-
-%% Desired scan point on box
-
-box_size = 11*0.0254;
-
-b_o = [0.6;
-       -0.3;
-        0.0]; 
-% for some reason placing it in the positive y quadrant leads to solving
-% for the camera line thru the joint
-
-% Point on front face of box
-target = [b_o(1) + box_size/2;
-          b_o(2);
-          b_o(3) + box_size/2];
-
-
-%% Camera distance
-
-distance = 0.30;
-
-
-%% Desired Z6 direction
-
-% Camera is on the -Y side of the box.
-% Therefore it looks in +Y toward the box.
-
-z6_des = [0;
-          1;
-          0];
-
-z6_des = z6_des / norm(z6_des);
-
-
-%% Desired X6 and Y6 directions
-
-up = [0;
-      0;
-      1];
-
-x6_des = cross(up,z6_des);
-x6_des = x6_des/norm(x6_des);
-
-y6_des = cross(z6_des,x6_des);
-y6_des = y6_des/norm(y6_des);
-
-
-%% Desired rotation matrix
-
-R06_des = [x6_des y6_des z6_des];
-
-
-%% Desired Joint 6 position
-
-% Target = Joint 6 + distance*Z6
-%
-% Therefore:
-%
-% Joint 6 = Target - distance*Z6
-
-camera_pos_des = target - distance*z6_des;
-
-
-%% Desired Joint 6 transformation
-
-T06_des = [R06_des camera_pos_des;
-           0 0 0 1];
-
-
-% Initial joint configuration
+%% INITAL JOINT CONFIG
+% (changing this will change the pose the IK solves for)
 
 q_init = [0;
           0;
@@ -90,13 +12,68 @@ q_init = [0;
           0;
           0];
 
+%% DH PARAMS
+% change based on workspace ratio calculations
+% total reach .94 m (with a SF)
+% theoretical reach 1.1m 65% 20% and 15% split with the last three
+% pegboard table is included for the demo due to being a raised height, and
+% object is on the table. 
+b_height = 0.0127;
+
+a = [0.074048, 0.616]; % link 1 x-offset & 2 lengths (m)
+d = [0.141675 + b_height, 0.184, 0.141]; % link 1 y-offset + pegboard thickness, 3, 4 lengths (m)
+
+%% Sphere representing object + scan radius
+radius = 11*0.0254 + 0.3; % max object size + scanning distance
+
+[X, Y, Z] = sphere;
+x_s = X*radius;
+y_s = Y*radius;
+z_s = Z*radius;
+ox = 0.5;
+oy = 0;
+oz = 0.1397;
+sphere_center = [ox;
+                 oy;
+                 oz];
+
+%% Box
+box_size = 11*0.0254;
+
+b_o = [0.5-0.1397;
+       -0.1397;
+        0.0]; 
+
+%% TARGET - Chosen from the box
+target = [0.259186;
+          -0.331452;
+          0.549398];
+
+%% Camera distance
+distance = 0.30;
+
+%% Desired camera position
+camera_pos_des = target;
+
+%% Desired camera direction
+z6_des = sphere_center - camera_pos_des;
+
+z6_des = z6_des / norm(z6_des);
+
+%% Desired rotation matrix
+R06_des = [x6_des y6_des z6_des];
+
+
+%% Desired Joint 6 transformation
+
+T06_des = [R06_des camera_pos_des;
+           0 0 0 1];
+
 % Solve IK
 q = CRS_IK(T06_des,q_init,a,d);
 
-
 % Forward kinematics
 FK = CRS_FK(q,a,d);
-
 
 %% Actual Joint 6 position
 
@@ -108,21 +85,15 @@ camera_pos_actual = FK.O0_6;
 z6_actual = FK.z6;
 z6_actual = z6_actual/norm(z6_actual);
 
-
 %% Calculate LOS endpoint
-
 LOS_end_actual = camera_pos_actual + distance*z6_actual;
 
 
 %% Errors
-
 position_error = camera_pos_actual - camera_pos_des;
-
 LOS_error = LOS_end_actual - target;
 
-
 %% Display results
-
 disp("Target:")
 disp(target)
 
@@ -252,7 +223,6 @@ plot3([camera_pos(1) center(1)],[camera_pos(2) center(2)],[camera_pos(3) center(
 plot3(center(1),center(2),center(3),'go','MarkerFaceColor','r','MarkerSize',2);
 %text(center(1),center(2),center(3),'  30 cm','Color','g','FontSize',12);
 
-
 % Configure the axes
 axis equal % Important! Scales all three axis the same so the robot isn't squished and stretched
 grid on % Draw a light grid in the background of the figure axes
@@ -261,6 +231,7 @@ ylabel('Y_0 (m)')
 zlabel('Z_0 (m)')
 
 %% Box
+surf(x_s + ox, y_s + oy, z_s + oz, FaceColor="none");
 
 V = [b_o(1), b_o(2), b_o(3);
      b_o(1)+box_size, b_o(2), b_o(3);
