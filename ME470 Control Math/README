@@ -1,0 +1,14 @@
+CRS_FK, CRS_IK, DH_HTM are functions
+
+Main.m visualizes the camera target position on a box and the robot arm configuration
+  DH params can be edited as well as location and target on the box
+
+Plot_Zero plots configuration alone given joint angles
+
+Workspace_Design gives an estimate link ratio given a target boundary radius
+  DH params can be edited
+  Target boundary radius can be edited
+  Box location can be edited to help visualize
+
+  d1 is ignored bc base link
+  a1 is affected because it is staged at an angle and total reach is taken into account
