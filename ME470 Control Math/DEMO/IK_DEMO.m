@@ -9,28 +9,28 @@ options = optimoptions('lsqnonlin','Display','off', ...
     'OptimalityTolerance',1e-12,'MaxIterations',2000, ...
     'MaxFunctionEvaluations',20000);
 
-q_min = [-pi; -85*pi/180; -5*pi/180; -95*pi/180];
-q_max = [ pi;  85*pi/180;  185*pi/180;  95*pi/180];
+q_min = [-pi; -85*pi/180; -95*pi/180];
+q_max = [ pi;  85*pi/180;  95*pi/180];
 
 
 q_init = q_init(:);
-q1234  = max(q_min, min(q_max, q_init(1:4)));
+q123  = max(q_min, min(q_max, q_init(1:3)));
 
 % Seed q1 from the preferred position's azimuth so we start near the right side
 q1_seed = atan2(p_pref(2), p_pref(1));
 
 initial_guesses = [
-    q1234';
-    q1_seed, q1234(2), q1234(3), q1234(4);
-    q1_seed, -pi/3, -pi/2,  pi/2;
-    q1_seed, -pi/3,  pi/2, -pi/2;
-    q1_seed,  pi/3, -pi/2,  pi/2;
-    q1_seed,  pi/3,  pi/2, -pi/2;
-    q1_seed,  0,     0,     0;
-    q1_seed, -pi/4,  pi/4, -pi/2;
-    q1_seed,  pi/4, -pi/4,  pi/2;
-    q1_seed,  pi/4, -pi/4, -pi/2;
-    q1_seed, -pi/4,  pi/4,  pi/2;
+    q123';
+    q1_seed, q123(2), q123(3);
+    q1_seed, -pi/3, -pi/2;
+    q1_seed, -pi/3,  pi/2;
+    q1_seed,  pi/3, -pi/2;
+    q1_seed,  pi/3,  pi/2;
+    q1_seed,  0,     0;
+    q1_seed, -pi/4,  pi/4;
+    q1_seed,  pi/4, -pi/4;
+    q1_seed,  pi/4, -pi/4;
+    q1_seed, -pi/4,  pi/4;
 ];
 
 best_resnorm = Inf; best_q = []; 
@@ -43,7 +43,7 @@ for k = 1:size(initial_guesses,1)
         @(q) IK_error(q,p_pref,c,R,a,d,cam_axis), ...
         q_guess, q_min, q_max, options);
 
-    FK = FK_DEMO([q_test;0;0],a,d,cam_axis);
+    FK = FK_DEMO([q_test;0;0;0],a,d,cam_axis);
 
     v = c - FK.P0;
     sphere_err = abs(norm(v) - R);
@@ -69,11 +69,11 @@ if ~isempty(solutions)
         [~,idx] = min(errors);
         warning('IK:NoUpperArm','No upper-arm solution found.');
     end
-    q = [solutions(idx,:)'; 0; 0];
+    q = [solutions(idx,:)'; 0; 0; 0];
     exitflag = 1;
 else
-    if isempty(best_q), q = [q_init(1:4);0;0];
-    else,               q = [best_q;0;0]; end
+    if isempty(best_q), q = [q_init(1:3);0;0;0];
+    else,               q = [best_q;0;0;0]; end
     exitflag = -1;
     warning('IK:ApproximateSolution','No solution passed validation. Returning best approximation.');
 end
@@ -95,7 +95,7 @@ end
 
 
 function r = IK_error(q,p_pref,c,R,a,d,cam_axis)
-FK = FK_DEMO([q(1:4);0;0],a,d,cam_axis);
+FK = FK_DEMO([q(1:3);0;0;0],a,d,cam_axis);
 
 p = FK.P0;
 v = c - p;
