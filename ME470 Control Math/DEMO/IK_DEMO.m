@@ -9,8 +9,9 @@ options = optimoptions('lsqnonlin','Display','off', ...
     'OptimalityTolerance',1e-12,'MaxIterations',2000, ...
     'MaxFunctionEvaluations',20000);
 
-q_min = [-pi; -85*pi/180; -85*pi/180; -85*pi/180];
-q_max = [ pi;  85*pi/180;  85*pi/180;  85*pi/180];
+q_min = [-pi; -85*pi/180; -5*pi/180; -95*pi/180];
+q_max = [ pi;  85*pi/180;  185*pi/180;  95*pi/180];
+
 
 q_init = q_init(:);
 q1234  = max(q_min, min(q_max, q_init(1:4)));

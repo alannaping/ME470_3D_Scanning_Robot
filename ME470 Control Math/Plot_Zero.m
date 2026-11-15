@@ -5,8 +5,8 @@
 q = [0 0 0 0 0 0]; % arbitrary starting angle (if changed may change solved pose)
 %% DH PARAMS
 % change based on workspace ratio calculations
-a = [0.078, 1.0]; % link 1 & 2 lengths (m)
-d = [0.05, 0.295, 0.215]; % link 3, 4, 5 lengths (m)
+a = [0.074048, 0.616]; % link 1 x-offset & 2 lengths (m)
+d = [0.141675 + b_height, 0.184, 0.141]; % link 1 y-offset + pegboard thickness, 3, 4 lengths (m)
 
 FK_0 = CRS_FK(q, a, d);
 pts_0 = [FK_0.O0, FK_0.O0_1, FK_0.O0_2, FK_0.O0_3, FK_0.O0_4, FK_0.O0_5, FK_0.O0_6];
