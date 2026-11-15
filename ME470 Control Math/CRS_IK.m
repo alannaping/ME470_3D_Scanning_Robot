@@ -1,441 +1,218 @@
-function [q, fval, exitflag] = CRS_IK(T_des, q_init, a, d)
-% CRS_IK
+function [q, fval, exitflag] = CRS_IK(p_pref, c, R, q_init, a, d, cam_axis, verbose)
+% CRS_IK  (6-DOF, sphere scanning)
 %
-% Inverse kinematics for the CRS robot.
+% Solves all six joints so that the camera
+%   1. sits at p_pref (projected onto the sphere of radius R about c), and
+%   2. looks at the sphere center c along cam_axis (axis expressed in frame 6).
 %
-% The IK solves for:
-%   1. End-effector position
-%   2. End-effector +Z direction
-%
-% Multiple initial guesses are attempted so that the solver can find
-% different IK branches.
-%
-% The solution is then checked for the desired upper-arm configuration.
+% Camera roll about its own viewing axis is left free (position 3 + pointing 2
+% = 5 constraints for 6 joints), so a weak pull toward q_init picks a
+% sensible roll / wrist configuration.
 %
 % INPUT:
-%   T_des  - desired 4x4 transformation matrix
-%   q_init - initial joint configuration (6x1)
-%   a      - DH link parameters
-%   d      - DH link parameters
+%   p_pref   - desired camera position (3x1); projected onto the sphere
+%   c        - sphere center (3x1)
+%   R        - sphere radius (m)
+%   q_init   - initial joint configuration (6x1)
+%   a, d     - DH link parameters
+%   cam_axis - camera viewing axis in frame 6 (default [1;0;0])
+%   verbose  - print a report (default true)
 %
 % OUTPUT:
-%   q        - solved joint angles
-%   fval     - final IK error
-%   exitflag - fsolve exit flag
+%   q        - 6x1 joint angles
+%   fval     - final residual vector
+%   exitflag - 1 if a valid solution was found, -1 otherwise
 
+if nargin < 8, verbose = true; end
+if nargin < 7 || isempty(cam_axis), cam_axis = [1;0;0]; end
 
-%% ================================================================
-% Solver options
-% ================================================================
+c        = c(:);
+p_pref   = p_pref(:);
+cam_axis = cam_axis(:)/norm(cam_axis);
 
-options = optimoptions('fsolve', ...
-    'Algorithm','levenberg-marquardt', ...
-    'Display','off', ...
-    'FunctionTolerance',1e-10, ...
-    'StepTolerance',1e-10, ...
-    'MaxIterations',2000, ...
-    'MaxFunctionEvaluations',10000);
-
+% Force the target onto the sphere surface
+p_target = c + R*(p_pref - c)/norm(p_pref - c);
 
 %% ================================================================
-% Initial guesses
+% Solver options and joint limits
 % ================================================================
 
-% Make sure q_init is a column vector
+options = optimoptions('lsqnonlin','Display','off', ...
+    'FunctionTolerance',1e-12,'StepTolerance',1e-12, ...
+    'OptimalityTolerance',1e-12,'MaxIterations',2000, ...
+    'MaxFunctionEvaluations',20000);
+
+% NOTE: q5 and q6 limits are placeholders. Set them to your hardware limits.
+q_min = [-pi; -85*pi/180; -85*pi/180; -85*pi/180; -85*pi/180; -85*pi/180];
+q_max = -q_min;
+
 q_init = q_init(:);
+if numel(q_init) ~= 6
+    error('q_init must contain six joint angles.');
+end
+q_init = max(q_min, min(q_max, q_init));
 
-% Try several different configurations.
-%
-% The important changes are primarily to joints 2 and 3, since these
-% generally determine the shoulder/elbow configuration.
+%% ================================================================
+% Initial guesses (arm branches x wrist branches)
+% ================================================================
 
-initial_guesses = [
+q1_seed = atan2(p_target(2), p_target(1));
 
-    % Original configuration
-    q_init';
-
-    % Opposite joint 3
-    q_init(1), q_init(2), -q_init(3), q_init(4), q_init(5), q_init(6);
-
-    % Opposite joint 2
-    q_init(1), -q_init(2), q_init(3), q_init(4), q_init(5), q_init(6);
-
-    % Opposite joints 2 and 3
-    q_init(1), -q_init(2), -q_init(3), q_init(4), q_init(5), q_init(6);
-
-    % More strongly elbow-up
-    q_init(1), -pi/3, -pi/2, q_init(4), q_init(5), q_init(6);
-
-    % Another elbow configuration
-    q_init(1), -pi/3, pi/2, q_init(4), q_init(5), q_init(6);
-
-    % Opposite shoulder configuration
-    q_init(1), pi/3, -pi/2, q_init(4), q_init(5), q_init(6);
-
-    % Opposite shoulder/elbow configuration
-    q_init(1), pi/3, pi/2, q_init(4), q_init(5), q_init(6)
+arm_cfgs = [
+    q_init(2:4)';
+    -pi/3, -pi/2,  pi/2;
+    -pi/3,  pi/2, -pi/2;
+     pi/3, -pi/2,  pi/2;
+     pi/3,  pi/2, -pi/2;
+     0,     0,     0;
+    -pi/4,  pi/4, -pi/2;
+     pi/4, -pi/4,  pi/2
 ];
 
+wrist_cfgs = [
+    q_init(5), q_init(6);
+    pi/3,  0;
+   -pi/3,  0
+];
+
+initial_guesses = q_init';   % try the raw initial configuration first
+for i = 1:size(arm_cfgs,1)
+    for j = 1:size(wrist_cfgs,1)
+        initial_guesses = [initial_guesses; ...
+            q1_seed, arm_cfgs(i,:), wrist_cfgs(j,:)]; %#ok<AGROW>
+    end
+end
+
 %% ================================================================
-% Storage for valid solutions
+% Try initial guesses
 % ================================================================
 
-solutions = [];
+best_resnorm = Inf;
+best_q = [];
+
+solutions = zeros(0,6);
 errors = [];
-exitflags = [];
 elbow_heights = [];
-
-
-%% ================================================================
-% Try each initial guess
-% ================================================================
 
 for k = 1:size(initial_guesses,1)
 
-    q_guess = initial_guesses(k,:)';
+    q_guess = max(q_min, min(q_max, initial_guesses(k,:)'));
 
+    [q_test,resnorm,~,flag] = lsqnonlin( ...
+        @(x) CRS_IK_error(x,p_target,c,a,d,cam_axis,q_init), ...
+        q_guess, q_min, q_max, options);
 
-    % Run IK
-    [q_test,fval_test,exitflag_test] = fsolve( ...
-        @(q) IK_error(q,T_des,a,d), ...
-        q_guess, ...
-        options);
+    FK = CRS_FK(q_test,a,d,cam_axis);
 
+    v = c - FK.P0;
+    pos_err = norm(FK.P0 - p_target);
+    ang_err = acos(max(-1,min(1,dot(FK.cam_dir/norm(FK.cam_dir), v/norm(v)))));
 
-    %% Check solution
-
-    FK_test = CRS_FK(q_test,a,d);
-
-
-    % Position error
-    position_error = norm( ...
-        FK_test.P0 - T_des(1:3,4));
-
-
-    % Direction error
-    z_current = FK_test.R0_6(:,3);
-    z_current = z_current / norm(z_current);
-
-    z_des = T_des(1:3,3);
-    z_des = z_des / norm(z_des);
-
-    direction_error = norm( ...
-        cross(z_current,z_des));
-
-
-    %% Total error
-
-    total_error = position_error + direction_error;
-
-
-    %% Elbow position
-
-    shoulder_z = FK_test.O0_1(3);
-    elbow_z = FK_test.O0_2(3);
-
-    elbow_height = elbow_z - shoulder_z;
-
-
-    %% Check whether solution is valid
-
-    valid_solution = ...
-        exitflag_test > 0 && ...
-        position_error < 1e-6 && ...
-        direction_error < 1e-6;
-
-
-    %% Store valid solution
-
-    if valid_solution
-
-        solutions = [solutions; q_test'];
-
-        errors = [errors; total_error];
-
-        exitflags = [exitflags; exitflag_test];
-
-        elbow_heights = [elbow_heights; elbow_height];
-
+    if resnorm < best_resnorm
+        best_resnorm = resnorm;
+        best_q = q_test;
     end
 
+    valid = flag > 0 && pos_err < 1e-3 && ang_err < deg2rad(1);
+
+    if valid
+        elbow_height = FK.O0_2(3) - FK.O0_1(3);
+
+        solutions     = [solutions; q_test'];      %#ok<AGROW>
+        errors        = [errors; resnorm];         %#ok<AGROW>
+        elbow_heights = [elbow_heights; elbow_height]; %#ok<AGROW>
+
+        % Stop at the first valid upper-arm solution (keeps sweeps fast)
+        if elbow_height >= 0
+            break
+        end
+    end
 end
-
-
-%% ================================================================
-% Check whether any solutions were found
-% ================================================================
-
-if isempty(solutions)
-
-    warning('CRS_IK:NoSolution', ...
-        'No valid IK solution was found.');
-
-    % Return the original initial guess
-    q = q_init;
-
-    fval = ones(6,1) * Inf;
-
-    exitflag = -1;
-
-    return
-
-end
-
-
-%% ================================================================
-% Find upper-arm solutions
-% ================================================================
-
-% Upper-arm condition:
-%
-%       elbow Z > shoulder Z
-%
-% This means the elbow is physically above the shoulder in the
-% world/frame-0 Z direction.
-
-upper_arm_indices = elbow_heights >= 0;
-
 
 %% ================================================================
 % Select solution
 % ================================================================
 
-if any(upper_arm_indices)
+if ~isempty(solutions)
 
-    % Only consider upper-arm solutions
-    upper_indices = find(upper_arm_indices);
+    up = find(elbow_heights >= 0);
 
-    % Find the upper-arm solution with the smallest error
-    [~,best_local_index] = min(errors(upper_indices));
+    if ~isempty(up)
+        [~,i] = min(errors(up));
+        idx = up(i);
+    else
+        [~,idx] = min(errors);
+        warning('CRS_IK:NoUpperArm','No upper-arm solution found.');
+    end
 
-    best_index = upper_indices(best_local_index);
+    q = solutions(idx,:)';
+    exitflag = 1;
 
 else
 
-    % No upper-arm solution was found.
-    %
-    % Fall back to the solution with the smallest IK error.
+    if isempty(best_q)
+        q = q_init;
+    else
+        q = best_q;
+    end
+    exitflag = -1;
 
-    warning('CRS_IK:NoUpperArmSolution', ...
-        'No upper-arm solution was found. Using lowest-error solution.');
-
-    [~,best_index] = min(errors);
-
+    warning('CRS_IK:ApproximateSolution', ...
+        'No solution passed validation. Returning best approximation.');
 end
-
 
 %% ================================================================
-% Return selected solution
+% Diagnostics
 % ================================================================
 
-q = solutions(best_index,:)';
+FKf = CRS_FK(q,a,d,cam_axis);
+v = c - FKf.P0;
+fval = CRS_IK_error(q,p_target,c,a,d,cam_axis,q_init);
 
-fval = IK_error(q,T_des,a,d);
+if verbose
+    ang = acos(max(-1,min(1,dot(FKf.cam_dir/norm(FKf.cam_dir), v/norm(v)))));
 
-exitflag = exitflags(best_index);
-
-
-%% ================================================================
-% Display configuration information
-% ================================================================
-
-FK_final = CRS_FK(q,a,d);
-
-shoulder_z = FK_final.O0_1(3);
-elbow_z = FK_final.O0_2(3);
-
-fprintf('\n');
-fprintf('CRS IK solution:\n');
-fprintf('  Shoulder Z = %.6f m\n',shoulder_z);
-fprintf('  Elbow Z    = %.6f m\n',elbow_z);
-
-if elbow_z >= shoulder_z
-    fprintf('  Configuration: UPPER ARM\n');
-else
-    fprintf('  Configuration: LOWER ARM\n');
+    fprintf('\n========== CRS IK RESULTS ==========\n');
+    fprintf('Joint angles (deg): '); disp(rad2deg(q'));
+    fprintf('Position error:   %.4f mm\n', norm(FKf.P0 - p_target)*1000);
+    fprintf('Distance-to-sphere error: %.4f mm\n', (norm(v)-R)*1000);
+    fprintf('Pointing error:   %.4f deg\n', rad2deg(ang));
+    if FKf.O0_2(3) >= FKf.O0_1(3)
+        fprintf('Configuration: UPPER ARM\n');
+    else
+        fprintf('Configuration: LOWER ARM\n');
+    end
+    fprintf('Exit flag: %d\n====================================\n\n', exitflag);
 end
 
-fprintf('  Position error  = %.3e m\n', ...
-    norm(FK_final.P0 - T_des(1:3,4)));
-
-fprintf('  Direction error = %.3e\n', ...
-    norm(cross(FK_final.R0_6(:,3),T_des(1:3,3))));
-
-fprintf('\n');
-
-
 end
-
 
 
 %% ================================================================
 % IK ERROR FUNCTION
 % ================================================================
 
-function error = IK_error(q,T_des,a,d)
-% Calculates the IK error.
-%
-% The error consists of:
-%
-%   1. End-effector position error
-%   2. End-effector +Z direction error
-%
-% Camera roll around the +Z axis is not constrained.
+function r = CRS_IK_error(q,p_target,c,a,d,cam_axis,q_ref)
 
+FK = CRS_FK(q,a,d,cam_axis);
 
-%% Forward kinematics
+p = FK.P0;
 
-FK = CRS_FK(q,a,d);
+% Direction from camera to sphere center
+v = c - p;
+u = v/norm(v);
 
+% Camera position at the target point on the sphere
+e_position = p - p_target;
 
-%% Current position
+% Camera viewing axis points at the sphere center
+e_direction = FK.cam_dir/norm(FK.cam_dir) - u;
 
-p_current = FK.P0;
+% Weak pull toward the initial configuration (resolves free roll)
+e_reg = q - q_ref;
 
-
-%% Desired position
-
-p_des = T_des(1:3,4);
-
-
-%% Position error
-
-e_position = p_current - p_des;
-
-
-%% Current camera direction
-
-z_current = FK.R0_6(:,3);
-
-z_current = z_current / norm(z_current);
-
-
-%% Desired camera direction
-
-z_des = T_des(1:3,3);
-
-z_des = z_des / norm(z_des);
-
-
-%% Direction error
-
-e_direction = cross(z_current,z_des);
-
-
-%% Weighting
-
-position_weight = 1.0;
-
-direction_weight = 1.0;
-
-
-%% Combined error
-
-error = [
-    position_weight * e_position;
-    direction_weight * e_direction
-];
+r = [1.0   * e_position;
+     1.0   * e_direction;
+     1e-3  * e_reg];
 
 end
-
-
-%{
-function [q, fval, exitflag] = CRS_IK(T_des, q_init, a, d)
-% CRS_IK
-% Inverse kinematics for the CRS robot.
-%
-% This IK solves for:
-%   1. End-effector position
-%   2. End-effector +Z axis direction
-%
-% It does NOT constrain camera roll about the +Z axis.
-%
-% INPUT:
-%   T_des  - desired 4x4 camera pose
-%   q_init - initial joint configuration (6x1)
-%   a      - DH link parameters
-%   d      - DH link parameters
-%
-% OUTPUT:
-%   q        - solved joint angles
-%   fval     - final error vector
-%   exitflag - fsolve exit flag
-
-    options = optimoptions('fsolve', ...
-        'Algorithm','levenberg-marquardt', ...
-        'Display','iter', ...
-        'FunctionTolerance',1e-10, ...
-        'StepTolerance',1e-10, ...
-        'MaxIterations',2000, ...
-        'MaxFunctionEvaluations',10000);
-
-    [q,fval,exitflag] = fsolve( ...
-        @(q) IK_error(q,T_des,a,d), ...
-        q_init, ...
-        options);
-
-end
-
-
-function error = IK_error(q,T_des,a,d)
-
-    %% Forward kinematics
-
-    FK = CRS_FK(q,a,d);
-
-    %% Current position
-
-    p_current = FK.P0;
-
-    %% Desired position
-
-    p_des = T_des(1:3,4);
-
-    %% Position error
-
-    e_position = p_current - p_des;
-
-
-    %% Current camera direction
-
-    % The camera optical axis is the +Z axis of frame 6
-    z_current = FK.R0_6(:,3);
-
-    % Make sure it is normalized
-    z_current = z_current / norm(z_current);
-
-
-    %% Desired camera direction
-
-    z_des = T_des(1:3,3);
-
-    % Make sure it is normalized
-    z_des = z_des / norm(z_des);
-
-
-    %% Camera direction error
-
-    % Cross product gives an error vector perpendicular
-    % to both the current and desired directions.
-    %
-    % If the two directions are aligned:
-    %
-    %       cross(z_current,z_des) = [0;0;0]
-    %
-    e_direction = cross(z_current,z_des);
-
-
-    %% Weighting
-
-    position_weight = 1.0;
-
-    direction_weight = 1.0;
-
-
-    %% Combined IK error
-
-    error = [position_weight * e_position;
-             direction_weight * e_direction];
-
-end
-%}

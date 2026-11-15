@@ -1,4 +1,4 @@
-function FK = CRS_FK(q, a, d)
+function FK = CRS_FK(q, a, d, cam_axis)
 % Solve the forwards kinematics problem for the CRS robot arm.
 % OUTPUT:
 % p: 6x1 column vector: end effector coordinates in frame 0 (all units of
@@ -6,6 +6,13 @@ function FK = CRS_FK(q, a, d)
 % INPUT:
 
 % q: 6x1 column vector: joint coordinates (all units of radians)
+
+% cam_axis: camera viewing direction expressed in frame 6
+%           [1;0;0] = x6, [0;1;0] = y6  (must be perpendicular to link axis z6)
+if nargin < 4
+    cam_axis = [1;0;0];
+end
+cam_axis = cam_axis(:)/norm(cam_axis);
 
 distance = 0.3;
 
@@ -88,5 +95,6 @@ FK.z6 = FK.R0_6(:,3);
 % Robot points
 FK.pts = [FK.O0, FK.O0_1, FK.O0_2, FK.O0_3, FK.O0_4, FK.O0_5, FK.O0_6];
 
-
+FK.cam_axis = cam_axis;
+FK.cam_dir  = FK.R0_6 * cam_axis;   % camera viewing direction in frame 0
 end

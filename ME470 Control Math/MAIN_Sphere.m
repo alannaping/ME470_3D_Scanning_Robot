@@ -45,17 +45,11 @@ b_o = [obj_dist-0.1397;
        -0.1397;
         0.0]; 
 
-%% TARGET - Chosen from the box
-%{
-target = [0.259186;
-          -0.331452;
-          0.549398];
-% target for 6DOF
-%}
+cam_axis = [1;0;0]; % camera positioning
 
-target = [0.590302;
-          0;
-          0.549398];
+%% Preferred camera position, projected onto the sphere surface
+target = [0.590302; 0; 0.549398];
+p_pref = sphere_center + radius*(target - sphere_center)/norm(target - sphere_center);
 
 %% Camera distance
 distance = 0.30;
@@ -63,91 +57,38 @@ distance = 0.30;
 %% Desired camera position
 camera_pos_des = target;
 
-%% Desired camera direction
-z6_des = sphere_center - camera_pos_des;
-z6_des = z6_des / norm(z6_des);
+%% Solve IK / FK
+q  = CRS_IK(p_pref, sphere_center, radius, q_init, a, d, cam_axis);
+FK = CRS_FK(q, a, d, cam_axis);
 
-up = [0; 0; 1];
-
-x6_des = cross(up,z6_des);
-x6_des = x6_des/norm(x6_des);
-
-y6_des = cross(z6_des,x6_des);
-
-R06_des = [x6_des y6_des z6_des];
-
-
-%% Desired Joint 6 transformation
-
-T06_des = [R06_des camera_pos_des;
-           0 0 0 1];
-
-% Solve IK
-q = IK_DEMO(T06_des,q_init,a,d);
-% q = CRS_IK(T06_des,q_init,a,d);
-% using demo version with missing joints
-
-% Forward kinematics
-FK = FK_DEMO(q,a,d);
-% FK = CRS_FK(q,a,d);
-% using demo version with missing joints
-
-%% Actual Joint 6 position
-
-camera_pos_actual = FK.O0_6;
-
-
-%% Actual Z6 direction
-
-z6_actual = FK.z6;
-z6_actual = z6_actual/norm(z6_actual);
-
-%% Calculate LOS endpoint
-LOS_end_actual = camera_pos_actual + distance*z6_actual;
-
+camera_pos_actual = FK.P0;
+cam_dir = FK.cam_dir / norm(FK.cam_dir);
 
 %% Errors
-position_error = camera_pos_actual - camera_pos_des;
-LOS_error = LOS_end_actual - target;
+to_center = sphere_center - camera_pos_actual;
+radial_error = norm(to_center) - radius;
+point_error_deg = rad2deg(acos(max(-1,min(1,dot(cam_dir, to_center/norm(to_center))))));
 
-%% Display results
-disp("Target:")
-disp(target)
+disp("Camera position:");      disp(camera_pos_actual)
+disp("Camera direction:");     disp(cam_dir)
+disp("Distance from sphere surface (m):"); disp(radial_error)
+disp("Pointing error (deg):"); disp(point_error_deg)
 
-disp("Desired Joint 6:")
-disp(camera_pos_des)
+%% Camera frame (single source of truth)
+distance = 0.30;                          % viewing plane distance (m)
+R          = FK.R0_6;
+camera_pos = FK.P0;
 
-disp("Actual Joint 6:")
-disp(camera_pos_actual)
+e_z = cam_axis(:)/norm(cam_axis);         % optical axis in frame 6
+e_x = circshift(e_z,1);                   % image x
+e_y = cross(e_z,e_x);                     % image y
 
-disp("Desired Z6:")
-disp(z6_des)
+camera_z = R*e_z;
+camera_x = R*e_x;
+camera_y = R*e_y;
 
-disp("Actual Z6:")
-disp(z6_actual)
-
-disp("LOS endpoint:")
-disp(LOS_end_actual)
-
-disp("Joint 6 position error:")
-disp(position_error)
-
-disp("LOS endpoint error:")
-disp(LOS_error)
-
-%% Camera Ideal Line 
-T = double(FK.H0_6);
-camera_pos = T(1:3,4);
-
-% Camera coordinate axes
-camera_x = T(1:3,1);
-camera_y = T(1:3,2);
-camera_z = T(1:3,3);    % Camera pointing direction
-
-% Normalize axes
-camera_x = camera_x / norm(camera_x);
-camera_y = camera_y / norm(camera_y);
-camera_z = camera_z / norm(camera_z);
+% Sanity check: the optical axis must be perpendicular to the link axis
+fprintf('dot(optical axis, link z6) = %.4f  (should be 0)\n', dot(camera_z, FK.z6));
 
 % Helios 2+ Narrow FOV 31x24 degree
 HFOV = deg2rad(31);
@@ -177,9 +118,7 @@ pts = [FK.O0, FK.O0_1, FK.O0_2, FK.O0_3, FK.O0_4, FK.O0_5, FK.O0_6];
 figure(1) % Open figure window 1
 clf % Clear figure window 1 (erase everything in it)
 
-% Create the plot here
 % plot points for the robot and the lines that connect them
-%plot3(0,0,0,pts(1,:),'.-k','LineWidth',3,'MarkerSize',20)
 plot3(pts(1,:),pts(2,:),pts(3,:),'.-k','LineWidth',3,'MarkerSize',20)
 
 hold on
@@ -189,11 +128,10 @@ offset = 0.08; %displacement of text
 text(FK.P0(1)+offset,FK.P0(2)+offset,FK.P0(3)+offset,'p')
 
 % Length for frame axis vectors
-scale = .25; 
+scale = .25;
 
 %Plotting frame 0 green
 quiver3(zeros(3,1),zeros(3,1),zeros(3,1),[scale;0;0],[0;scale;0],[0;0;scale],'g')
-% quiver3 draws a set of arrows in 3D space
 
 %Plotting frame 1 blue
 quiver3(FK.H0_1(1,4),FK.H0_1(2,4),FK.H0_1(3,4),scale*FK.H0_1(1,1),scale*FK.H0_1(2,1),scale*FK.H0_1(3,1),'b')
@@ -221,34 +159,51 @@ quiver3(FK.H0_5(1,4),FK.H0_5(2,4),FK.H0_5(3,4),scale*FK.H0_5(1,2),scale*FK.H0_5(
 quiver3(FK.H0_5(1,4),FK.H0_5(2,4),FK.H0_5(3,4),scale*FK.H0_5(1,3),scale*FK.H0_5(2,3),scale*FK.H0_5(3,3),'k')
 
 
-%% End-effector camera axis
+%% End-effector axes (z6 is the link axis, not the viewing direction)
 % End-effector X axis - red
 quiver3(FK.P0(1),FK.P0(2),FK.P0(3),scale*FK.x6(1),scale*FK.x6(2),scale*FK.x6(3),'r');
 % End-effector Y axis - green
 quiver3(FK.P0(1),FK.P0(2),FK.P0(3),scale*FK.y6(1),scale*FK.y6(2),scale*FK.y6(3),'g');
-% End-effector Z axis - blue
-quiver3(FK.P0(1),FK.P0(2),FK.P0(3),scale*FK.z6(1),scale*FK.z6(2),scale*FK.z6(3),'b');
 
 %% Camera view plot
-% Draw viewing plane
-patch([P1(1) P2(1) P3(1) P4(1)],[P1(2) P2(2) P3(2) P4(2)],[P1(3) P2(3) P3(3) P4(3)],'g','FaceAlpha',0.3,'EdgeColor','g','LineWidth',2);
+% Viewing plane at 'distance'
+patch([P1(1) P2(1) P3(1) P4(1)], ...
+      [P1(2) P2(2) P3(2) P4(2)], ...
+      [P1(3) P2(3) P3(3) P4(3)], ...
+      'g','FaceAlpha',0.3,'EdgeColor','g','LineWidth',2);
 
-% camera optical axis
-plot3([camera_pos(1) center(1)],[camera_pos(2) center(2)],[camera_pos(3) center(3)],'r--');
+% Frustum edges: camera origin to each corner of the viewing plane
+corners = [P1 P2 P3 P4];
+for k = 1:4
+    plot3([camera_pos(1) corners(1,k)], ...
+          [camera_pos(2) corners(2,k)], ...
+          [camera_pos(3) corners(3,k)], 'g-', 'LineWidth', 1);
+end
 
-% center of viewing area
-plot3(center(1),center(2),center(3),'go','MarkerFaceColor','r','MarkerSize',2);
-%text(center(1),center(2),center(3),'  30 cm','Color','g','FontSize',12);
+% Optical axis, drawn all the way to the sphere center
+plot3([camera_pos(1) sphere_center(1)], ...
+      [camera_pos(2) sphere_center(2)], ...
+      [camera_pos(3) sphere_center(3)], 'r--', 'LineWidth', 1.5);
 
-% Configure the axes
-axis equal % Important! Scales all three axis the same so the robot isn't squished and stretched
-grid on % Draw a light grid in the background of the figure axes
+% Actual optical axis arrow
+quiver3(camera_pos(1),camera_pos(2),camera_pos(3), ...
+        scale*camera_z(1),scale*camera_z(2),scale*camera_z(3), ...
+        'r','LineWidth',2,'MaxHeadSize',1);
+
+% Center of viewing plane and sphere center markers
+plot3(center(1),center(2),center(3),'go','MarkerFaceColor','g','MarkerSize',5);
+plot3(sphere_center(1),sphere_center(2),sphere_center(3),'k+','MarkerSize',10,'LineWidth',1.5);
+
+% Axis labels and grid
+axis equal
+grid on
 xlabel('X_0 (m)')
 ylabel('Y_0 (m)')
 zlabel('Z_0 (m)')
 
-%% Box
+%% Sphere and box
 surf(x_s + ox, y_s + oy, z_s + oz, FaceColor="none");
+surf(X*11*0.0254 + ox, Y*11*0.0254 + oy, Z*11*0.0254 + oz, FaceColor="none", EdgeColor=[0 1 0]);
 
 V = [b_o(1), b_o(2), b_o(3);
      b_o(1)+box_size, b_o(2), b_o(3);
@@ -266,4 +221,3 @@ F = [1 2 3 4;
      4 1 5 8];
 % Draw box
 patch('Vertices',V,'Faces',F,'FaceColor',[0.7 0.7 0.7],'FaceAlpha',0.35,'EdgeColor','k','LineWidth',1.5);
-
