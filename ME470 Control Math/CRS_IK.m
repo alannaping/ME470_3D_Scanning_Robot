@@ -44,7 +44,6 @@ options = optimoptions('fsolve', ...
 % Make sure q_init is a column vector
 q_init = q_init(:);
 
-
 % Try several different configurations.
 %
 % The important changes are primarily to joints 2 and 3, since these
@@ -76,7 +75,6 @@ initial_guesses = [
     % Opposite shoulder/elbow configuration
     q_init(1), pi/3, pi/2, q_init(4), q_init(5), q_init(6)
 ];
-
 
 %% ================================================================
 % Storage for valid solutions

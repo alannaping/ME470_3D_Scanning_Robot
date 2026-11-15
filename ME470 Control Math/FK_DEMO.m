@@ -1,24 +1,20 @@
-function FK = CRS_FK(q, a, d)
-% Solve the forwards kinematics problem for the CRS robot arm.
-% OUTPUT:
-% p: 6x1 column vector: end effector coordinates in frame 0 (all units of
-% meters)
-% INPUT:
-
-% q: 6x1 column vector: joint coordinates (all units of radians)
-
-distance = 0.3;
+function FK = FK_DEMO(q, a, d, cam_axis)
+% cam_axis: camera viewing direction expressed in frame 6
+%           [1;0;0] = x6, [0;1;0] = y6  (must be perpendicular to link axis z6)
+if nargin < 4
+    cam_axis = [1;0;0];
+end
+cam_axis = cam_axis(:)/norm(cam_axis);
 
 a1 = a(1);
-a2 = a(2); % filler vars
+a2 = a(2);
 d1 = d(1);
 d4 = d(2);
 d6 = d(3);
-
-a = [a1 a2 0 0 0 0];
+a  = [a1 a2 0 0 0 0];
 al = [-pi/2 0 -pi/2 pi/2 -pi/2 0];
-d = [d1 0 0 d4 0 d6];
-t = [q(1) q(2)-pi/2 q(3) q(4) q(5) q(6)];
+d  = [d1 0 0 d4 0 d6];
+t  = [q(1) q(2)-pi/2 q(3) q(4) q(5) q(6)];
 
 A1 = DH_HTM(a, al, d, t, 1); % H0_1
 A2 = DH_HTM(a, al, d, t, 2); % H1_2
@@ -88,5 +84,6 @@ FK.z6 = FK.R0_6(:,3);
 % Robot points
 FK.pts = [FK.O0, FK.O0_1, FK.O0_2, FK.O0_3, FK.O0_4, FK.O0_5, FK.O0_6];
 
-
+FK.cam_axis = cam_axis;
+FK.cam_dir  = FK.R0_6 * cam_axis;   % camera viewing direction in frame 0
 end

@@ -8,7 +8,7 @@
 q_init = [0;
           0;
           0;
-          -pi/2;
+          -pi/4;
           0;
           0];
 
@@ -25,12 +25,13 @@ d = [0.141675 + b_height, 0.184, 0.141]; % link 1 y-offset + pegboard thickness,
 
 %% Sphere representing object + scan radius
 radius = 11*0.0254 + 0.3; % max object size + scanning distance
+obj_dist = 1;
 
 [X, Y, Z] = sphere;
 x_s = X*radius;
 y_s = Y*radius;
 z_s = Z*radius;
-ox = 0.5;
+ox = obj_dist;
 oy = 0;
 oz = 0.1397;
 sphere_center = [ox;
@@ -40,13 +41,20 @@ sphere_center = [ox;
 %% Box
 box_size = 11*0.0254;
 
-b_o = [0.5-0.1397;
+b_o = [obj_dist-0.1397;
        -0.1397;
         0.0]; 
 
 %% TARGET - Chosen from the box
+%{
 target = [0.259186;
           -0.331452;
+          0.549398];
+% target for 6DOF
+%}
+
+target = [0.590302;
+          0;
           0.549398];
 
 %% Camera distance
@@ -57,10 +65,15 @@ camera_pos_des = target;
 
 %% Desired camera direction
 z6_des = sphere_center - camera_pos_des;
-
 z6_des = z6_des / norm(z6_des);
 
-%% Desired rotation matrix
+up = [0; 0; 1];
+
+x6_des = cross(up,z6_des);
+x6_des = x6_des/norm(x6_des);
+
+y6_des = cross(z6_des,x6_des);
+
 R06_des = [x6_des y6_des z6_des];
 
 
@@ -70,10 +83,14 @@ T06_des = [R06_des camera_pos_des;
            0 0 0 1];
 
 % Solve IK
-q = CRS_IK(T06_des,q_init,a,d);
+q = IK_DEMO(T06_des,q_init,a,d);
+% q = CRS_IK(T06_des,q_init,a,d);
+% using demo version with missing joints
 
 % Forward kinematics
-FK = CRS_FK(q,a,d);
+FK = FK_DEMO(q,a,d);
+% FK = CRS_FK(q,a,d);
+% using demo version with missing joints
 
 %% Actual Joint 6 position
 
