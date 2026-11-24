@@ -25,7 +25,7 @@ d = [0.141675 + b_height, 0.184, 0.141]; % link 1 y-offset + pegboard thickness,
 
 %% Sphere representing object + scan radius
 radius = 11*0.0254 + 0.3; % max object size + scanning distance
-obj_dist = 1;
+obj_dist = -1;
 
 [X, Y, Z] = sphere;
 x_s = X*radius;

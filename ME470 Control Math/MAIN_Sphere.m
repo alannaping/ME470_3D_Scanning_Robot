@@ -3,7 +3,7 @@
 % Current target is side center of the box
 
 %% INITAL JOINT CONFIG
-% (changing this will change the pose the IK solves for)
+% an initial guess (changing this will change the pose the IK solves for)
 
 q_init = [0;
           0;
