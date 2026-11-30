@@ -6,6 +6,8 @@
 % (also the starting guess for the first pose; later poses start from the
 %  previous solution so neighbouring poses stay close in joint space)
 
+box_size_inch = input("Enter the largest dimension of your object (inches): ");
+
 q_init = [0;
           0;
           0;
@@ -20,7 +22,7 @@ a = [0.074048, 0.616]; % link 1 x-offset & 2 lengths (m)
 d = [0.141675 + b_height, 0.184, 0.141]; % link 1 y-offset + pegboard thickness, 3, 4 lengths (m)
 
 %% Sphere representing object + scan radius
-radius = 11*0.0254 + 0.3; % max object size + scanning distance
+radius = box_size_inch*0.0254 + 0.5; % max object size + scanning distance
 obj_dist = 1;
 
 [X, Y, Z] = sphere;
@@ -35,15 +37,15 @@ sphere_center = [ox;
                  oz];
 
 %% Box
-box_size = 11*0.0254;
+box_size = box_size_inch*0.0254;
 
-b_o = [obj_dist-0.1397;
-       -0.1397;
+b_o = [obj_dist-(box_size/2);
+       -(box_size/2);
         0.0];
 
 %% Camera
 cam_axis = [1;0;0];          % camera viewing axis in frame 6
-distance = 0.30;             % viewing plane distance for the plot (m)
+distance = 0.50;             % viewing plane distance for the plot (m)
 HFOV = deg2rad(31);          % Helios 2+ narrow FOV 31x24 degree
 VFOV = deg2rad(24);
 
@@ -126,7 +128,7 @@ scale = 0.25;
 
 % Static scene: scan sphere, object sphere, box
 surf(x_s+ox, y_s+oy, z_s+oz, 'FaceColor','none','EdgeColor',[0.8 0.8 0.8]);
-surf(X*11*0.0254 + ox, Y*11*0.0254 + oy, Z*11*0.0254 + oz, ...
+surf(X*box_size_inch*0.0254 + ox, Y*box_size_inch*0.0254 + oy, Z*box_size_inch*0.0254 + oz, ...
      'FaceColor','none','EdgeColor',[0 1 0]);
 
 V = [b_o(1), b_o(2), b_o(3);
