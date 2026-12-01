@@ -16,14 +16,20 @@ q_init = [0;
           0];
 
 %% DH PARAMS
-b_height = 0.0127;
+b_height = 0; %0.0127;
 
 a = [0.074048, 0.616]; % link 1 x-offset & 2 lengths (m)
-d = [0.141675 + b_height, 0.184, 0.141]; % link 1 y-offset + pegboard thickness, 3, 4 lengths (m)
+d = [0.141675 + b_height, 0.184, 0.138]; % link 1 y-offset + pegboard thickness, 3, 4 lengths (m)
+
+distance = 0.7;             % idea viewing plane distance for the plot (m)
+camera_offset = 0.04025; % camera is forward set, will account for this in viewing distance
+scan_offset = distance - camera_offset;
+
+obj_dist = 0.5; % distance of center of object from the robot (roughly determined)
 
 %% Sphere representing object + scan radius
-radius = box_size_inch*0.0254 + 0.5; % max object size + scanning distance
-obj_dist = 1;
+radius = box_size_inch*0.0254 + scan_offset; % max object size + scanning distance
+
 
 [X, Y, Z] = sphere;
 x_s = X*radius;
@@ -45,7 +51,6 @@ b_o = [obj_dist-(box_size/2);
 
 %% Camera
 cam_axis = [1;0;0];          % camera viewing axis in frame 6
-distance = 0.50;             % viewing plane distance for the plot (m)
 HFOV = deg2rad(31);          % Helios 2+ narrow FOV 31x24 degree
 VFOV = deg2rad(24);
 

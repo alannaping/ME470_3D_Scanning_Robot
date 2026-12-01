@@ -42,11 +42,10 @@ options = optimoptions('lsqnonlin','Display','off', ...
     'OptimalityTolerance',1e-12,'MaxIterations',2000, ...
     'MaxFunctionEvaluations',20000);
 
-% NOTE: J3 zero is defined at a 90 degree angle in comparison to real robot
-% +pi/2 moves J3 away from the ground! -> conversion into c++ code should
-% take this into account
-q_min = [-pi; -85*pi/180; -185*pi/180; -95*pi/180; -95*pi/180; -95*pi/180];
-q_max = [pi; 85*pi/180; 5*pi/180; 95*pi/180; 95*pi/180; 95*pi/180];
+% JOINT LIMITS 
+% NOTE: should be defined the same as the physical robot arm 
+q_min = [-pi; -85*pi/180; -95*pi/180; -95*pi/180; -95*pi/180; -95*pi/180];
+q_max = [pi; 85*pi/180; 95*pi/180; 95*pi/180; 95*pi/180; 95*pi/180];
 
 q_init = q_init(:);
 if numel(q_init) ~= 6
