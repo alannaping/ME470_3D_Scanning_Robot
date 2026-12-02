@@ -44,8 +44,8 @@ options = optimoptions('lsqnonlin','Display','off', ...
 
 % JOINT LIMITS 
 % NOTE: should be defined the same as the physical robot arm 
-q_min = [-pi; -85*pi/180; -95*pi/180; -95*pi/180; -95*pi/180; -95*pi/180];
-q_max = [pi; 85*pi/180; 95*pi/180; 95*pi/180; 95*pi/180; 95*pi/180];
+q_min = [-pi; -85*pi/180; -95*pi/180; -270*pi/180; -95*pi/180; -95*pi/180];
+q_max = [pi; 85*pi/180; 95*pi/180; 270*pi/180; 95*pi/180; 95*pi/180];
 
 q_init = q_init(:);
 if numel(q_init) ~= 6
