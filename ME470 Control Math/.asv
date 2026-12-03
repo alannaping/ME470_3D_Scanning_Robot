@@ -1,0 +1,85 @@
+CONTROL MATH VISUALIZATIONS FOR 3D SCANNING ROBOT ARM
+
+Workspace_Design
+    
+    Optimizes for the ratios of the final three links of the robot 
+    based on its ability to reach points within a hemispherical workspace
+
+    R_desired      - desired radius of workspace
+
+MAIN_Sphere_MultiPose
+
+    Takes an input of largest object size (assuming roughly equal dimensions)
+    and solves for reachable poses
+
+    box_size_inch       - input of object's largest dimension (inches)
+    obj_dist            - distance of center of object from robot base (m)
+    N_points            - how many poses you want solved for
+
+MultiPose_CSV
+    
+    Writes Poses.CSV : a set number of joint angles for a certian range of object sizes
+
+    max                 - max object size (inches)
+    min                 - min object size (inches)
+    step                - step between object sizes i.e. +.5 inches (inches)
+    
+
+    Sphere_MultiPose
+    
+        Same functionality and parameters as MAIN_Sphere_MultiPose, adjusted to write to CSV
+
+Plot_FK
+
+    Allows for visualization of robot pose based on inputted joint angles
+    
+    
+
+
+Plot_IK
+
+    Allows for visualization of an object as well as solves for joint angles based
+    on a desired target 
+
+    distance        - camera working distance from object
+    obj_dist        - object distance from robot (m)
+    target          - target coordinates [x;y;z] format (m)
+
+
+FK.m : Forward Kinematics
+    
+    Calculates the final end effector position of the robot based on given joint angles
+
+    q           - 6x1 column vector of joint coordinates (unit: rad)
+    a,d         - DH parameters for the robot (set in other files)
+    cam_axis    - camera view axis (set to [1;0;0])
+    cam_offset  - camera offset  (set to 0.04025m)
+
+    fk.PTS          - robot points in space
+    FK.cam_axis     - axis of the camera
+    FK.cam_dir      - camera viewing direction
+    FK.cam_offset   - camera offset
+    FK.cam_pos      - camera position
+
+IK.m : Inverse Kinematics
+
+    Calculates the joint angles based on the desired end effector point
+ 
+    p_pref   - desired camera position (3x1); projected onto the sphere
+    c        - sphere center (3x1)
+    R        - sphere radius (m)
+    q_init   - initial joint configuration (6x1)
+    a, d     - DH link parameters
+    cam_axis - camera viewing axis in frame 6 (default [1;0;0])
+    verbose  - print a report (default true)
+
+    q        - 6x1 joint angles
+    fval     - final residual vector
+    exitflag - 1 if a valid solution was found, -1 otherwise
+
+    NOTE: Contains joint limits for the robot
+
+DH_HTM
+    Outputs a transformation matrix given paraments
+    a, al, d, t     - DH parameters
+    i               - joint number

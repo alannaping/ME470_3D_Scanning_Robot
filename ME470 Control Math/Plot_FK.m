@@ -2,13 +2,16 @@
 % (or whatever joint angle you need)
 
 %% JOINT ANGLES
-q = deg2rad([0 0 0 0 0 0]); % arbitrary starting angle (if changed may change solved pose)
+q_input = input("Enter in joint angles in degrees (format [0 0 0 0 0 0]): ");
+q = deg2rad(q_input);
+b_height = 0;
 %% DH PARAMS
 % change based on workspace ratio calculations
 a = [0.074048, 0.616]; % link 1 x-offset & 2 lengths (m)
-d = [0.141675 + b_height, 0.184, 0.141]; % link 1 y-offset + pegboard thickness, 3, 4 lengths (m)
+d = [0.141675 + b_height, 0.184, 0.138]; % link 1 y-offset + pegboard thickness, 3, 4 lengths (m)
 
-FK_0 = CRS_FK(q, a, d);cm
+cam_axis = [1;0;0];
+FK_0 = FK(q, a, d);
 pts_0 = [FK_0.O0, FK_0.O0_1, FK_0.O0_2, FK_0.O0_3, FK_0.O0_4, FK_0.O0_5, FK_0.O0_6];
 
 figure(3)
@@ -66,6 +69,16 @@ quiver3(FK_0.P0(1),FK_0.P0(2),FK_0.P0(3),scale*FK_0.x6(1),scale*FK_0.x6(2),scale
 quiver3(FK_0.P0(1),FK_0.P0(2),FK_0.P0(3),scale*FK_0.y6(1),scale*FK_0.y6(2),scale*FK_0.y6(3),'g');
 % End-effector Z axis - blue
 quiver3(FK_0.P0(1),FK_0.P0(2),FK_0.P0(3),scale*FK_0.z6(1),scale*FK_0.z6(2),scale*FK_0.z6(3),'b');
+
+%% Camera offset visualization
+% Offset segment from flange origin (P0) to the camera
+plot3([FK_0.P0(1) FK_0.cam_pos(1)], [FK_0.P0(2) FK_0.cam_pos(2)],[FK_0.P0(3) FK_0.cam_pos(3)], 'm-');
+
+plot3(FK_0.P0(1),FK_0.P0(2),FK_0.P0(3),'ks','MarkerFaceColor','w');
+plot3(FK_0.cam_pos(1),FK_0.cam_pos(2),FK_0.cam_pos(3),'ro','MarkerFaceColor','r');
+text(FK_0.cam_pos(1)+offset,FK_0.cam_pos(2),FK_0.cam_pos(3)-offset,'camera','Color','r');
+quiver3(FK_0.cam_pos(1),FK_0.cam_pos(2),FK_0.cam_pos(3), scale*FK_0.cam_dir(1),scale*FK_0.cam_dir(2),scale*FK_0.cam_dir(3),'r');
+
 
 % Configure the axes
 axis equal % Important! Scales all three axis the same so the robot isn't squished and stretched

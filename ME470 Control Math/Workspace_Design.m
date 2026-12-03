@@ -138,7 +138,7 @@ for candidate = 1:N_candidates
 
     for k = 1:N_workspace
         q = Q(k,:);
-        FK = CRS_FK(q,a_test,d_test);
+        FK = FK(q,a_test,d_test);
         workspace(k,:) = FK.P0';
     end
 
@@ -276,7 +276,7 @@ a_best = [best_lengths(1),best_lengths(2)];
 d_best = [d1,best_lengths(3),best_lengths(4)];
 
 for k = 1:N_final
-    FK = CRS_FK(Q_final(k,:),a_best,d_best);
+    FK = FK(Q_final(k,:),a_best,d_best);
     workspace_final(k,:) = FK.P0';
 end
 

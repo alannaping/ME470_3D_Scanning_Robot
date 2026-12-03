@@ -1,5 +1,5 @@
-function [q, fval, exitflag] = CRS_IK(p_pref, c, R, q_init, a, d, cam_axis, verbose)
-% CRS_IK  (6-DOF, sphere scanning)
+function [q, fval, exitflag] = IK(p_pref, c, R, q_init, a, d, cam_axis, verbose)
+% IK  (6-DOF, sphere scanning)
 %
 % Solves all six joints so that the camera
 %   1. sits at p_pref (projected onto the sphere of radius R about c), and
@@ -23,6 +23,7 @@ function [q, fval, exitflag] = CRS_IK(p_pref, c, R, q_init, a, d, cam_axis, verb
 %   fval     - final residual vector
 %   exitflag - 1 if a valid solution was found, -1 otherwise
 
+if nargin < 9, cam_offset = [0.04025; 0; 0]; end
 if nargin < 8, verbose = true; end
 if nargin < 7 || isempty(cam_axis), cam_axis = [1;0;0]; end
 
@@ -100,14 +101,14 @@ for k = 1:size(initial_guesses,1)
     q_guess = max(q_min, min(q_max, initial_guesses(k,:)'));
 
     [q_test,resnorm,~,flag] = lsqnonlin( ...
-        @(x) CRS_IK_error(x,p_target,c,a,d,cam_axis,q_init), ...
+        @(x) IK_error(x,p_target,c,a,d,cam_axis,q_init), ...
         q_guess, q_min, q_max, options);
 
-    FK = CRS_FK(q_test,a,d,cam_axis);
+    fk = FK(q_test,a,d,cam_axis);
 
-    v = c - FK.P0;
-    pos_err = norm(FK.P0 - p_target);
-    ang_err = acos(max(-1,min(1,dot(FK.cam_dir/norm(FK.cam_dir), v/norm(v)))));
+    v = c - fk.cam_pos;
+    pos_err = norm(fk.cam_pos - p_target);
+    ang_err = acos(max(-1,min(1,dot(fk.cam_dir/norm(fk.cam_dir), v/norm(v)))));
 
     if resnorm < best_resnorm
         best_resnorm = resnorm;
@@ -117,7 +118,7 @@ for k = 1:size(initial_guesses,1)
     valid = flag > 0 && pos_err < 1e-3 && ang_err < deg2rad(1);
 
     if valid
-        elbow_height = FK.O0_2(3) - FK.O0_1(3);
+        elbow_height = fk.O0_2(3) - fk.O0_1(3);
 
         solutions     = [solutions; q_test'];      %#ok<AGROW>
         errors        = [errors; resnorm];         %#ok<AGROW>
@@ -143,7 +144,7 @@ if ~isempty(solutions)
         idx = up(i);
     else
         [~,idx] = min(errors);
-        warning('CRS_IK:NoUpperArm','No upper-arm solution found.');
+        warning('IK:NoUpperArm','No upper-arm solution found.');
     end
 
     q = solutions(idx,:)';
@@ -158,7 +159,7 @@ else
     end
     exitflag = -1;
 
-    warning('CRS_IK:ApproximateSolution', ...
+    warning('IK:ApproximateSolution', ...
         'No solution passed validation. Returning best approximation.');
 end
 
@@ -166,16 +167,16 @@ end
 % Diagnostics
 % ================================================================
 
-FKf = CRS_FK(q,a,d,cam_axis);
-v = c - FKf.P0;
-fval = CRS_IK_error(q,p_target,c,a,d,cam_axis,q_init);
+FKf = FK(q,a,d,cam_axis);
+v = c - FKf.cam_pos;
+fval = IK_error(q,p_target,c,a,d,cam_axis,q_init);
 
 if verbose
     ang = acos(max(-1,min(1,dot(FKf.cam_dir/norm(FKf.cam_dir), v/norm(v)))));
 
     fprintf('\n========== CRS IK RESULTS ==========\n');
     fprintf('Joint angles (deg): '); disp(rad2deg(q'));
-    fprintf('Position error:   %.4f mm\n', norm(FKf.P0 - p_target)*1000);
+    fprintf('Position error:   %.4f mm\n', norm(FKf.cam_pos - p_target)*1000);
     fprintf('Distance-to-sphere error: %.4f mm\n', (norm(v)-R)*1000);
     fprintf('Pointing error:   %.4f deg\n', rad2deg(ang));
     if FKf.O0_2(3) >= FKf.O0_1(3)
@@ -193,11 +194,11 @@ end
 % IK ERROR FUNCTION
 % ================================================================
 
-function r = CRS_IK_error(q,p_target,c,a,d,cam_axis,q_ref)
+function r = IK_error(q,p_target,c,a,d,cam_axis,q_ref)
 
-FK = CRS_FK(q,a,d,cam_axis);
+fk = FK(q,a,d,cam_axis);
 
-p = FK.P0;
+p = fk.cam_pos;
 
 % Direction from camera to sphere center
 v = c - p;
@@ -207,7 +208,7 @@ u = v/norm(v);
 e_position = p - p_target;
 
 % Camera viewing axis points at the sphere center
-e_direction = FK.cam_dir/norm(FK.cam_dir) - u;
+e_direction = fk.cam_dir/norm(fk.cam_dir) - u;
 
 % Weak pull toward the initial configuration (resolves free roll)
 e_reg = q - q_ref;

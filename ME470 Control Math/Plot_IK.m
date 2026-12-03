@@ -2,7 +2,20 @@
 % Does not account for camera's ability to scan at an angle
 % Current target is side center of the box
 
-%% INITAL JOINT CONFIG
+clear FK IK
+
+%% EDITABLE PARAMETERS
+box_size_inch = input("Enter the largest dimension of your object (inches): ");
+target = input("Enter a target (format [x; y; z]): ");
+
+distance = 0.5;         % camera working distance
+obj_dist = 1;           % distance of the object center from the robot
+box_size = box_size_inch*0.0254;
+obj_radius = box_size;
+
+
+%% FIXED PARAMETERS - D
+% INITAL JOINT CONFIG
 % an initial guess (changing this will change the pose the IK solves for)
 
 q_init = [0;
@@ -12,20 +25,21 @@ q_init = [0;
           0;
           0];
 
-%% DH PARAMS
+%target = [0.590302; 0; 0.549398];
+
+% DH PARAMS
 % change based on workspace ratio calculations
 % total reach .94 m (with a SF)
 % theoretical reach 1.1m 65% 20% and 15% split with the last three
 % pegboard table is included for the demo due to being a raised height, and
 % object is on the table. 
-b_height = 0.0127;
+b_height = 0; %0.0127;
 
 a = [0.074048, 0.616]; % link 1 x-offset & 2 lengths (m)
-d = [0.141675 + b_height, 0.184, 0.141]; % link 1 y-offset + pegboard thickness, 3, 4 lengths (m)
+d = [0.141675 + b_height, 0.184, 0.138]; % link 1 y-offset + pegboard thickness, 3, 4 lengths (m)
 
 %% Sphere representing object + scan radius
-radius = 11*0.0254 + 0.3; % max object size + scanning distance
-obj_dist = 1;
+radius = box_size + distance; % max object size + scanning distance
 
 [X, Y, Z] = sphere;
 x_s = X*radius;
@@ -33,36 +47,33 @@ y_s = Y*radius;
 z_s = Z*radius;
 ox = obj_dist;
 oy = 0;
-oz = 0.1397;
+oz = box_size/2;
 sphere_center = [ox;
                  oy;
                  oz];
 
 %% Box
-box_size = 11*0.0254;
+box_size = box_size_inch*0.0254;
 
-b_o = [obj_dist-0.1397;
-       -0.1397;
+b_o = [obj_dist-box_size/2;
+       -box_size/2;
         0.0]; 
 
 cam_axis = [1;0;0]; % camera positioning
+HFOV = deg2rad(31);
+VFOV = deg2rad(24);
 
 %% Preferred camera position, projected onto the sphere surface
-target = [0.590302; 0; 0.549398];
+
 p_pref = sphere_center + radius*(target - sphere_center)/norm(target - sphere_center);
-
-%% Camera distance
-distance = 0.30;
-
-%% Desired camera position
 camera_pos_des = target;
 
 %% Solve IK / FK
-q  = CRS_IK(p_pref, sphere_center, radius, q_init, a, d, cam_axis);
-FK = CRS_FK(q, a, d, cam_axis);
+q  = IK(p_pref, sphere_center, radius, q_init, a, d, cam_axis);
+fk = FK(q, a, d, cam_axis);
 
-camera_pos_actual = FK.P0;
-cam_dir = FK.cam_dir / norm(FK.cam_dir);
+camera_pos_actual = fk.cam_pos;
+cam_dir = fk.cam_dir / norm(fk.cam_dir);
 
 %% Errors
 to_center = sphere_center - camera_pos_actual;
@@ -74,10 +85,9 @@ disp("Camera direction:");     disp(cam_dir)
 disp("Distance from sphere surface (m):"); disp(radial_error)
 disp("Pointing error (deg):"); disp(point_error_deg)
 
-%% Camera frame (single source of truth)
-distance = 0.30;                          % viewing plane distance (m)
-R          = FK.R0_6;
-camera_pos = FK.P0;
+%% Camera frame 
+R          = fk.R0_6;
+camera_pos = fk.cam_pos;
 
 e_z = cam_axis(:)/norm(cam_axis);         % optical axis in frame 6
 e_x = circshift(e_z,1);                   % image x
@@ -88,11 +98,7 @@ camera_x = R*e_x;
 camera_y = R*e_y;
 
 % Sanity check: the optical axis must be perpendicular to the link axis
-fprintf('dot(optical axis, link z6) = %.4f  (should be 0)\n', dot(camera_z, FK.z6));
-
-% Helios 2+ Narrow FOV 31x24 degree
-HFOV = deg2rad(31);
-VFOV = deg2rad(24);
+fprintf('dot(optical axis, link z6) = %.4f  (should be 0)\n', dot(camera_z, fk.z6));
 
 % Center of viewing plane
 center = camera_pos + distance * camera_z;
@@ -111,7 +117,7 @@ P3 = center - half_width*camera_x - half_height*camera_y;
 P4 = center + half_width*camera_x - half_height*camera_y;
 
 % Points to draw (frame 1 origin, frame 2 origin, frame 3 origin, end-effector)
-pts = [FK.O0, FK.O0_1, FK.O0_2, FK.O0_3, FK.O0_4, FK.O0_5, FK.O0_6];
+pts = [fk.O0, fk.O0_1, fk.O0_2, fk.O0_3, fk.O0_4, fk.O0_5, fk.O0_6];
 
 
 %% Plotting
@@ -125,7 +131,7 @@ hold on
 
 % labeling p as before
 offset = 0.08; %displacement of text
-text(FK.P0(1)+offset,FK.P0(2)+offset,FK.P0(3)+offset,'p')
+text(fk.P0(1)+offset,fk.P0(2)+offset,fk.P0(3)+offset,'p')
 
 % Length for frame axis vectors
 scale = .25;
@@ -134,36 +140,36 @@ scale = .25;
 quiver3(zeros(3,1),zeros(3,1),zeros(3,1),[scale;0;0],[0;scale;0],[0;0;scale],'g')
 
 %Plotting frame 1 blue
-quiver3(FK.H0_1(1,4),FK.H0_1(2,4),FK.H0_1(3,4),scale*FK.H0_1(1,1),scale*FK.H0_1(2,1),scale*FK.H0_1(3,1),'b')
-quiver3(FK.H0_1(1,4),FK.H0_1(2,4),FK.H0_1(3,4),scale*FK.H0_1(1,2),scale*FK.H0_1(2,2),scale*FK.H0_1(3,2),'b')
-quiver3(FK.H0_1(1,4),FK.H0_1(2,4),FK.H0_1(3,4),scale*FK.H0_1(1,3),scale*FK.H0_1(2,3),scale*FK.H0_1(3,3),'b')
+quiver3(fk.H0_1(1,4),fk.H0_1(2,4),fk.H0_1(3,4),scale*fk.H0_1(1,1),scale*fk.H0_1(2,1),scale*fk.H0_1(3,1),'b')
+quiver3(fk.H0_1(1,4),fk.H0_1(2,4),fk.H0_1(3,4),scale*fk.H0_1(1,2),scale*fk.H0_1(2,2),scale*fk.H0_1(3,2),'b')
+quiver3(fk.H0_1(1,4),fk.H0_1(2,4),fk.H0_1(3,4),scale*fk.H0_1(1,3),scale*fk.H0_1(2,3),scale*fk.H0_1(3,3),'b')
 
 %Plotting frame 2 magenta
-quiver3(FK.H0_2(1,4),FK.H0_2(2,4),FK.H0_2(3,4),scale*FK.H0_2(1,1),scale*FK.H0_2(2,1),scale*FK.H0_2(3,1),'m')
-quiver3(FK.H0_2(1,4),FK.H0_2(2,4),FK.H0_2(3,4),scale*FK.H0_2(1,2),scale*FK.H0_2(2,2),scale*FK.H0_2(3,2),'m')
-quiver3(FK.H0_2(1,4),FK.H0_2(2,4),FK.H0_2(3,4),scale*FK.H0_2(1,3),scale*FK.H0_2(2,3),scale*FK.H0_2(3,3),'m')
+quiver3(fk.H0_2(1,4),fk.H0_2(2,4),fk.H0_2(3,4),scale*fk.H0_2(1,1),scale*fk.H0_2(2,1),scale*fk.H0_2(3,1),'m')
+quiver3(fk.H0_2(1,4),fk.H0_2(2,4),fk.H0_2(3,4),scale*fk.H0_2(1,2),scale*fk.H0_2(2,2),scale*fk.H0_2(3,2),'m')
+quiver3(fk.H0_2(1,4),fk.H0_2(2,4),fk.H0_2(3,4),scale*fk.H0_2(1,3),scale*fk.H0_2(2,3),scale*fk.H0_2(3,3),'m')
 
 %Plotting frame 3 yellow
-quiver3(FK.H0_3(1,4),FK.H0_3(2,4),FK.H0_3(3,4),scale*FK.H0_3(1,1),scale*FK.H0_3(2,1),scale*FK.H0_3(3,1),'y')
-quiver3(FK.H0_3(1,4),FK.H0_3(2,4),FK.H0_3(3,4),scale*FK.H0_3(1,2),scale*FK.H0_3(2,2),scale*FK.H0_3(3,2),'y')
-quiver3(FK.H0_3(1,4),FK.H0_3(2,4),FK.H0_3(3,4),scale*FK.H0_3(1,3),scale*FK.H0_3(2,3),scale*FK.H0_3(3,3),'y')
+quiver3(fk.H0_3(1,4),fk.H0_3(2,4),fk.H0_3(3,4),scale*fk.H0_3(1,1),scale*fk.H0_3(2,1),scale*fk.H0_3(3,1),'y')
+quiver3(fk.H0_3(1,4),fk.H0_3(2,4),fk.H0_3(3,4),scale*fk.H0_3(1,2),scale*fk.H0_3(2,2),scale*fk.H0_3(3,2),'y')
+quiver3(fk.H0_3(1,4),fk.H0_3(2,4),fk.H0_3(3,4),scale*fk.H0_3(1,3),scale*fk.H0_3(2,3),scale*fk.H0_3(3,3),'y')
 
 %Plotting frame 4 cyan
-quiver3(FK.H0_4(1,4),FK.H0_4(2,4),FK.H0_4(3,4),scale*FK.H0_4(1,1),scale*FK.H0_4(2,1),scale*FK.H0_4(3,1),'c')
-quiver3(FK.H0_4(1,4),FK.H0_4(2,4),FK.H0_4(3,4),scale*FK.H0_4(1,2),scale*FK.H0_4(2,2),scale*FK.H0_4(3,2),'c')
-quiver3(FK.H0_4(1,4),FK.H0_4(2,4),FK.H0_4(3,4),scale*FK.H0_4(1,3),scale*FK.H0_4(2,3),scale*FK.H0_4(3,3),'c')
+quiver3(fk.H0_4(1,4),fk.H0_4(2,4),fk.H0_4(3,4),scale*fk.H0_4(1,1),scale*fk.H0_4(2,1),scale*fk.H0_4(3,1),'c')
+quiver3(fk.H0_4(1,4),fk.H0_4(2,4),fk.H0_4(3,4),scale*fk.H0_4(1,2),scale*fk.H0_4(2,2),scale*fk.H0_4(3,2),'c')
+quiver3(fk.H0_4(1,4),fk.H0_4(2,4),fk.H0_4(3,4),scale*fk.H0_4(1,3),scale*fk.H0_4(2,3),scale*fk.H0_4(3,3),'c')
 
 %Plotting frame 5 black
-quiver3(FK.H0_5(1,4),FK.H0_5(2,4),FK.H0_5(3,4),scale*FK.H0_5(1,1),scale*FK.H0_5(2,1),scale*FK.H0_5(3,1),'k')
-quiver3(FK.H0_5(1,4),FK.H0_5(2,4),FK.H0_5(3,4),scale*FK.H0_5(1,2),scale*FK.H0_5(2,2),scale*FK.H0_5(3,2),'k')
-quiver3(FK.H0_5(1,4),FK.H0_5(2,4),FK.H0_5(3,4),scale*FK.H0_5(1,3),scale*FK.H0_5(2,3),scale*FK.H0_5(3,3),'k')
+quiver3(fk.H0_5(1,4),fk.H0_5(2,4),fk.H0_5(3,4),scale*fk.H0_5(1,1),scale*fk.H0_5(2,1),scale*fk.H0_5(3,1),'k')
+quiver3(fk.H0_5(1,4),fk.H0_5(2,4),fk.H0_5(3,4),scale*fk.H0_5(1,2),scale*fk.H0_5(2,2),scale*fk.H0_5(3,2),'k')
+quiver3(fk.H0_5(1,4),fk.H0_5(2,4),fk.H0_5(3,4),scale*fk.H0_5(1,3),scale*fk.H0_5(2,3),scale*fk.H0_5(3,3),'k')
 
 
 %% End-effector axes (z6 is the link axis, not the viewing direction)
 % End-effector X axis - red
-quiver3(FK.P0(1),FK.P0(2),FK.P0(3),scale*FK.x6(1),scale*FK.x6(2),scale*FK.x6(3),'r');
+quiver3(fk.P0(1),fk.P0(2),fk.P0(3),scale*fk.x6(1),scale*fk.x6(2),scale*fk.x6(3),'r');
 % End-effector Y axis - green
-quiver3(FK.P0(1),FK.P0(2),FK.P0(3),scale*FK.y6(1),scale*FK.y6(2),scale*FK.y6(3),'g');
+quiver3(fk.P0(1),fk.P0(2),fk.P0(3),scale*fk.y6(1),scale*fk.y6(2),scale*fk.y6(3),'g');
 
 %% Camera view plot
 % Viewing plane at 'distance'
@@ -203,7 +209,7 @@ zlabel('Z_0 (m)')
 
 %% Sphere and box
 surf(x_s + ox, y_s + oy, z_s + oz, FaceColor="none");
-surf(X*11*0.0254 + ox, Y*11*0.0254 + oy, Z*11*0.0254 + oz, FaceColor="none", EdgeColor=[0 1 0]);
+surf(X*box_size_inch*0.0254 + ox, Y*box_size_inch*0.0254 + oy, Z*box_size_inch*0.0254 + oz, FaceColor="none", EdgeColor=[0 1 0]);
 
 V = [b_o(1), b_o(2), b_o(3);
      b_o(1)+box_size, b_o(2), b_o(3);

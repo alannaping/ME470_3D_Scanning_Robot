@@ -1,12 +1,26 @@
 % Plots Robot Arm - 6 DOF, multiple scan poses
 % Each pose: camera on the sphere surface, looking at the sphere center
-% Requires: CRS_IK.m (8-input version), CRS_FK.m (with cam_axis), DH_HTM.m
+% Requires: IK.m (8-input version), FK.m (with cam_axis), DH_HTM.m
 
-%% INITAL JOINT CONFIG
+%% EDITABLE OPTIONS %%
+box_size_inch = input("Enter the largest dimension of your object (inches): ");
+
+distance = 0.5;             % idea viewing plane distance for the plot (m)
+obj_dist = 1;             % distance of center of object from the robot (roughly determined)
+b_height = 0; %0.0127 is used when the demo board is used
+
+% Multi-point settings
+N_points = 8;                          % max number of poses to keep
+min_sep  = 0.10;                       % min spacing between kept camera positions (m)
+z_min    = 0.02;                       % reject cameras below this height (m)
+
+az_list  = deg2rad(-60:15:60);         % azimuth sweep (0 = facing the robot)
+el_list  = deg2rad([0 20 40 60]);      % elevation sweep
+
+%% FIXED PARAMETERS
+%INITAL JOINT CONFIG
 % (also the starting guess for the first pose; later poses start from the
 %  previous solution so neighbouring poses stay close in joint space)
-
-box_size_inch = input("Enter the largest dimension of your object (inches): ");
 
 q_init = [0;
           0;
@@ -15,21 +29,18 @@ q_init = [0;
           0;
           0];
 
-%% DH PARAMS
-b_height = 0; %0.0127;
+% DH PARAMS
 
 a = [0.074048, 0.616]; % link 1 x-offset & 2 lengths (m)
 d = [0.141675 + b_height, 0.184, 0.138]; % link 1 y-offset + pegboard thickness, 3, 4 lengths (m)
 
-distance = 0.7;             % idea viewing plane distance for the plot (m)
-camera_offset = 0.04025; % camera is forward set, will account for this in viewing distance
-scan_offset = distance - camera_offset;
-
-obj_dist = 0.5; % distance of center of object from the robot (roughly determined)
+cam_offset = 0.04025;
+% note: camera offset is built into the IK and FK cam_offset here is just
+% for plotting
 
 %% Sphere representing object + scan radius
-radius = box_size_inch*0.0254 + scan_offset; % max object size + scanning distance
-
+radius = box_size_inch*0.0254 + distance; % max object size + scanning distance
+box_size = box_size_inch*0.0254;
 
 [X, Y, Z] = sphere;
 x_s = X*radius;
@@ -37,13 +48,10 @@ y_s = Y*radius;
 z_s = Z*radius;
 ox = obj_dist;
 oy = 0;
-oz = 0.1397;
+oz = box_size/2;
 sphere_center = [ox;
                  oy;
                  oz];
-
-%% Box
-box_size = box_size_inch*0.0254;
 
 b_o = [obj_dist-(box_size/2);
        -(box_size/2);
@@ -54,21 +62,16 @@ cam_axis = [1;0;0];          % camera viewing axis in frame 6
 HFOV = deg2rad(31);          % Helios 2+ narrow FOV 31x24 degree
 VFOV = deg2rad(24);
 
-%% Multi-point settings
-N_points = 8;                          % max number of poses to keep
-az_list  = deg2rad(-60:20:60);         % azimuth sweep (0 = facing the robot)
-el_list  = deg2rad([0 20 40 60]);      % elevation sweep
-min_sep  = 0.10;                       % min spacing between kept camera positions (m)
-z_min    = 0.05;                       % reject cameras below this height (m)
-
 %% Search candidate points on the sphere
-warning('off','CRS_IK:ApproximateSolution');
-warning('off','CRS_IK:NoUpperArm');
+warning('off','IK:ApproximateSolution');
+warning('off','IK:NoUpperArm');
 
 sols = struct('q',{},'pos',{},'p_pref',{});
 kept_pos = zeros(3,0);
 q_prev = q_init;
 dir_flip = 1;
+
+failed = zeros(0,2);
 
 for el = el_list
 
@@ -84,12 +87,15 @@ for el = el_list
               cos(el)*sin(az);
               sin(el)];
         p_pref = sphere_center + radius*u;
+       
+        [q_k,~,flag] = IK(p_pref,sphere_center,radius,q_prev,a,d,cam_axis,false);
+        if flag ~= 1
+            failed(end+1,:) = rad2deg([az el]);   %#ok<SAGROW>
+            continue
+        end
 
-        [q_k,~,flag] = CRS_IK(p_pref,sphere_center,radius,q_prev,a,d,cam_axis,false);
-        if flag ~= 1, continue; end            % not reachable
-
-        FKk = CRS_FK(q_k,a,d,cam_axis);
-        pos = FKk.P0;
+        fk = FK(q_k,a,d,cam_axis);
+        pos = fk.cam_pos;
 
         if pos(3) < z_min, continue; end       % too low (table collision)
         if ~isempty(kept_pos) && any(vecnorm(kept_pos - pos) < min_sep)
@@ -102,23 +108,49 @@ for el = el_list
     end
 end
 
-warning('on','CRS_IK:ApproximateSolution');
-warning('on','CRS_IK:NoUpperArm');
+warning('on','IK:ApproximateSolution');
+warning('on','IK:NoUpperArm');
 
 fprintf('%d reachable poses found.\n', numel(sols));
 if isempty(sols)
     error('No reachable points. Widen az_list/el_list or check cam_axis and joint limits.');
 end
 
-% Thin down to N_points, evenly spread through the list
-if numel(sols) > N_points
-    sols = sols(round(linspace(1,numel(sols),N_points)));
+
+% Pick N_points that are spread as widely as possible over the sphere
+% (farthest-point selection on the direction from the sphere center)
+dirs = [sols.pos] - sphere_center;
+dirs = dirs ./ vecnorm(dirs);                    % 3 x M unit directions
+
+front = [-1; 0; 0];                              % az = 0, el = 0
+[~,first] = max(front'*dirs);                    % start at the most frontal pose
+sel = first;
+while numel(sel) < min(N_points, numel(sols))
+    ang  = acos(max(-1,min(1, dirs(:,sel)'*dirs)));   % |sel| x M
+    mind = min(ang,[],1);                              % distance to nearest chosen pose
+    [~,nxt] = max(mind);
+    sel(end+1) = nxt;                                  %#ok<SAGROW>
+end
+sols = sols(sel);
+
+%% Coverage check over the region you want covered (front + sides)
+[AZ,EL] = meshgrid(deg2rad(-90:5:90), deg2rad(0:5:60));
+T = [-cos(EL(:)).*cos(AZ(:)),  cos(EL(:)).*sin(AZ(:)),  sin(EL(:))]';   % 3 x K targets
+
+S = [sols.pos] - sphere_center;  S = S ./ vecnorm(S);                  % 3 x N chosen poses
+gap = min(acos(max(-1,min(1,S'*T))),[],1);                             % nearest-pose angle per target
+
+foot = min(2*distance*tan([HFOV VFOV]/2)) / box_size;   % narrow footprint angle (rad), small-angle estimate
+fprintf('Largest gap: %.1f deg | footprint (narrow side): %.1f deg | covered: %.0f%%\n', ...
+    rad2deg(max(gap)), rad2deg(foot), 100*mean(gap <= foot/2));
+if ~isempty(failed)
+    fprintf('Unreachable (az,el) candidates:\n'); disp(failed)
 end
 
 %% Report
 fprintf('\nPose |  q1      q2      q3      q4      q5      q6   (deg) | radial err (mm) | point err (deg)\n');
 for k = 1:numel(sols)
-    FKk = CRS_FK(sols(k).q,a,d,cam_axis);
+    FKk = FK(sols(k).q,a,d,cam_axis);
     v = sphere_center - FKk.P0;
     fprintf('%4d | %s | %10.3f | %10.3f\n', k, ...
         sprintf('%7.2f ',rad2deg(sols(k).q)), ...
@@ -154,8 +186,8 @@ quiver3(zeros(3,1),zeros(3,1),zeros(3,1),[scale;0;0],[0;scale;0],[0;0;scale],'g'
 
 % One arm pose + view cone per solution
 for k = 1:numel(sols)
-    FKk = CRS_FK(sols(k).q,a,d,cam_axis);
-    pts = FKk.pts;
+    fk = FK(sols(k).q,a,d,cam_axis);
+    pts = fk.pts;
     col = colors(k,:);
 
     % arm
@@ -164,7 +196,7 @@ for k = 1:numel(sols)
          'Color',col,'FontWeight','bold');
 
     % view plane + cone
-    [P, cam_pos] = camera_corners(FKk,cam_axis,distance,HFOV,VFOV);
+    [P, cam_pos] = camera_corners(fk,cam_axis,(distance+cam_offset),HFOV,VFOV);
     patch(P(1,:),P(2,:),P(3,:),col,'FaceAlpha',0.25,'EdgeColor',col,'LineWidth',1.5);
     for i = 1:4
         plot3([cam_pos(1) P(1,i)],[cam_pos(2) P(2,i)],[cam_pos(3) P(3,i)],'-','Color',col);

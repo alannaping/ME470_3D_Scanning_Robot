@@ -1,4 +1,4 @@
-function [q, fval, exitflag] = CRS_IK_position(p_des, q_init, a, d)
+function [q, fval, exitflag] = IK_position(p_des, q_init, a, d)
 % Position-only inverse kinematics
 
     options = optimoptions('fsolve', ...
@@ -7,7 +7,7 @@ function [q, fval, exitflag] = CRS_IK_position(p_des, q_init, a, d)
         'FunctionTolerance',1e-10, ...
         'StepTolerance',1e-10, ...
         'MaxIterations',2000, ...
-        'MaxFunctionEvaluations',10000);
+        % 'MaxFunctionEvaluations',10000);
 
     [q,fval,exitflag] = fsolve( ...
         @(q) position_error(q,p_des,a,d), ...
@@ -19,7 +19,7 @@ end
 
 function error = position_error(q,p_des,a,d)
 
-    FK = CRS_FK(q,a,d);
+    FK = FK(q,a,d);
 
     error = FK.P0 - p_des;
 

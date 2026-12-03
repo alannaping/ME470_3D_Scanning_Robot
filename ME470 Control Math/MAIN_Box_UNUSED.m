@@ -25,7 +25,7 @@ d = [0.141675 + b_height, 0.184, 0.141]; % link 1 y-offset + pegboard thickness,
 
 
 
-%FK = CRS_FK(q, a, d);
+%FK = FK(q, a, d);
 %takes in joint angles (q) and DH Params (a, d) in order to compute FK
 
 %% Desired scan point on box
@@ -90,10 +90,10 @@ T06_des = [R06_des camera_pos_des;
            0 0 0 1];
 
 % Solve IK
-q = CRS_IK(T06_des,q_init,a,d);
+q = IK(T06_des,q_init,a,d);
 
 % Forward kinematics
-FK = CRS_FK(q,a,d);
+FK = FK(q,a,d);
 
 %% Actual Joint 6 position
 
