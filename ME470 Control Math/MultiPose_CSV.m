@@ -2,18 +2,22 @@
 
 % there are 8 poses for each size
 
-filename = 'Poses.csv';
+filename  = 'Poses.csv';
+size_min  = 1;
+size_max  = 11;
+size_step = 0.5;
 
-max = 11;
-min = 1;
-step = 0.5;
+if isfile(filename), delete(filename); end      % start fresh every run
 
-for size = min:step:max
+writecell({'size_in','pose','q1_deg','q2_deg','q3_deg','q4_deg','q5_deg','q6_deg'}, filename);
 
-    poses = Sphere_MultiPose(size);
-    writematrix(poses, 'Poses.csv', 'WriteMode', 'append');
-    fprintf('%f inch poses complete \n', size);
-
+for box_in = size_min:size_step:size_max
+    poses = Sphere_MultiPose(box_in);                  % N x 6
+    n     = size(poses,1);
+    block = [box_in*ones(n,1), (1:n)', poses];
+    writematrix(block, filename, 'WriteMode', 'append');
+    fprintf('%.1f inch poses complete (%d poses)\n', box_in, n);
 end
 
-fprintf('Pose calculations complete ( min: %f in max: %f in step: %f in), view Poses.csv \n', min, max, step);
+fprintf('Pose calculations complete (min: %.1f in, max: %.1f in, step: %.1f in), see %s\n', ...
+    size_min, size_max, size_step, filename);

@@ -6,7 +6,8 @@ clear FK IK
 
 %% EDITABLE PARAMETERS
 box_size_inch = input("Enter the largest dimension of your object (inches): ");
-target = input("Enter a target (format [x; y; z]): ");
+%target = input("Enter a target (format [x; y; z]): ");
+target = [0.590302; 0; 0.549398];
 
 distance = 0.5;         % camera working distance
 obj_dist = 1;           % distance of the object center from the robot
@@ -25,7 +26,7 @@ q_init = [0;
           0;
           0];
 
-%target = [0.590302; 0; 0.549398];
+
 
 % DH PARAMS
 % change based on workspace ratio calculations
