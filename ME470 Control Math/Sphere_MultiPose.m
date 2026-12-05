@@ -36,8 +36,8 @@ q_init = [0;
 
 a = [0.074048, 0.616]; % link 1 x-offset & 2 lengths (m)
 d = [0.141675 + b_height, 0.184, 0.138]; % link 1 y-offset + pegboard thickness, 3, 4 lengths (m)
-
-cam_offset = 0.04025;
+% 
+% cam_offset = 0.04025;
 % note: camera offset is built into the IK and FK cam_offset here is just
 % for plotting
 

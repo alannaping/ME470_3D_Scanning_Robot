@@ -13,11 +13,11 @@ if nargin < 4
     cam_axis = [-1;0;0];
 end
 if nargin < 5
-    cam_offset = 0.04025*cam_axis;
+    cam_offset = 0.03925*cam_axis;
 end
 cam_axis = cam_axis(:)/norm(cam_axis);
 
-distance = 0.3;
+%distance = 0.3;
 
 a1 = a(1);
 a2 = a(2); % filler vars
