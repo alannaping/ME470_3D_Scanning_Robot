@@ -10,7 +10,7 @@ function FK = FK(q, a, d, cam_axis, cam_offset)
 % cam_axis: camera viewing direction expressed in frame 6
 %           [1;0;0] = x6, [0;1;0] = y6  (must be perpendicular to link axis z6)
 if nargin < 4
-    cam_axis = [1;0;0];
+    cam_axis = [-1;0;0];
 end
 if nargin < 5
     cam_offset = 0.04025*cam_axis;
@@ -25,7 +25,7 @@ d1 = d(1);
 d4 = d(2);
 d6 = d(3);
 
-a = [a1 a2 0 0 0 0];
+a = [-a1 a2 0 0 0 0];
 al = [-pi/2 0 -pi/2 pi/2 -pi/2 0];
 d = [d1 0 0 d4 0 d6];
 t = [q(1) q(2)-pi/2 q(3)-pi/2 q(4) q(5) q(6)];
