@@ -2,7 +2,8 @@
 
 % there are 8 poses for each size
 
-filename  = 'Poses.csv';
+if ~exist('obj_dist', 'var'), obj_dist = 1; end   % object centre distance (m); set before running
+if ~exist('filename', 'var'), filename = 'Poses_1m.csv'; end
 size_min  = 1;
 size_max  = 11;
 size_step = 0.5;
@@ -12,7 +13,7 @@ if isfile(filename), delete(filename); end      % start fresh every run
 writecell({'size_in','pose','q1_deg','q2_deg','q3_deg','q4_deg','q5_deg','q6_deg'}, filename);
 
 for box_in = size_min:size_step:size_max
-    poses = Sphere_MultiPose(box_in);                  % N x 6
+    poses = Sphere_MultiPose(box_in, obj_dist);        % 6 x N
     n     = size(poses,1);
     block = [box_in*ones(n,1), (1:n)', poses];
     writematrix(block, filename, 'WriteMode', 'append');

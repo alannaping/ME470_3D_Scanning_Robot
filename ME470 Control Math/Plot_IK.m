@@ -37,7 +37,7 @@ q_init = [0;
 b_height = 0.0127;
 
 a = [0.0577875, 0.616]; % link 1 x-offset & 2 lengths (m)
-d = [0.141675 + b_height, 0.184, 0.138]; % link 1 y-offset + pegboard thickness, 3, 4 lengths (m)
+d = [0.141675 + b_height, 0.1814, 0.138]; % measured 2026-12-05 (m): pegboard top to J2 axis (+ pegboard), J3 to J5 axis, J5 axis to lens centre along J6 (96 + 42)
 
 %{
 a = [0.074048, 0.616]; % link 1 x-offset & 2 lengths (m)

@@ -10,7 +10,7 @@ function FK = FK(q, a, d, cam_axis, cam_offset)
 % cam_axis: camera viewing direction expressed in frame 6
 %           [1;0;0] = x6, [0;1;0] = y6  (must be perpendicular to link axis z6)
 if nargin < 4
-    cam_axis = [-1;0;0];
+    cam_axis = [1;0;0];   % camera faces away from the object at the zero pose (as Sphere_MultiPose.m / IK.m use)
 end
 if nargin < 5
     cam_offset = 0.03925*cam_axis;

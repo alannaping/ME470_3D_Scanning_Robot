@@ -23,7 +23,7 @@ function [q, fval, exitflag] = IK(p_pref, c, R, q_init, a, d, cam_axis, verbose)
 %   fval     - final residual vector
 %   exitflag - 1 if a valid solution was found, -1 otherwise
 
-if nargin < 9, cam_offset = [0.04025; 0; 0]; end
+if nargin < 9, cam_offset = [0.03925; 0; 0]; end   % not used: FK's default offset applies
 if nargin < 8, verbose = true; end
 if nargin < 7 || isempty(cam_axis), cam_axis = [1;0;0]; end
 
@@ -45,8 +45,8 @@ options = optimoptions('lsqnonlin','Display','off', ...
 
 % JOINT LIMITS 
 % NOTE: should be defined the same as the physical robot arm 
-q_min = [-60*pi/180; -65*pi/180; -95*pi/180; -180*pi/180; -95*pi/180; -180*pi/180];
-q_max = [60*pi/180; 85*pi/180; 95*pi/180; 180*pi/180; 95*pi/180; 180*pi/180];
+q_min = [-90*pi/180; -65*pi/180; -95*pi/180; -180*pi/180; -95*pi/180; -180*pi/180];
+q_max = [90*pi/180; 85*pi/180; 95*pi/180; 180*pi/180; 95*pi/180; 180*pi/180];
 
 q_init = q_init(:);
 if numel(q_init) ~= 6

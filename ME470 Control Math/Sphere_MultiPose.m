@@ -1,5 +1,5 @@
 
-function poses = Sphere_MultiPose(box_size_in)
+function poses = Sphere_MultiPose(box_size_in, obj_dist)
 % Plots Robot Arm - 6 DOF, multiple scan poses
 % Each pose: camera on the sphere surface, looking at the sphere center
 % Requires: IK.m (8-input version), FK.m (with cam_axis), DH_HTM.m
@@ -8,7 +8,7 @@ function poses = Sphere_MultiPose(box_size_in)
 box_size_inch = box_size_in;
 
 distance = 0.5;             % idea viewing plane distance for the plot (m)
-obj_dist = 1;             % distance of center of object from the robot (roughly determined)
+if nargin < 2, obj_dist = 1; end   % distance of center of object from the robot (m); 1 by default
 b_height = 0.0127;  % distance of robot from table (0.0127 is used for demos)
 
 
@@ -35,7 +35,7 @@ q_init = [0;
 % DH PARAMS
 
 a = [0.0577875, 0.616]; % link 1 x-offset & 2 lengths (m)
-d = [0.141675 + b_height, 0.184, 0.138]; % link 1 y-offset + pegboard thickness, 3, 4 lengths (m)
+d = [0.141675 + b_height, 0.1814, 0.138]; % measured 2026-12-05 (m): pegboard top to J2 axis (+ pegboard), J3 to J5 axis, J5 axis to lens centre along J6 (96 + 42)
 % 
 % cam_offset = 0.04025;
 % note: camera offset is built into the IK and FK cam_offset here is just

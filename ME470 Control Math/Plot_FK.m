@@ -7,8 +7,8 @@ q = deg2rad(q_input);
 b_height = 0;
 %% DH PARAMS
 % change based on workspace ratio calculations
-a = [0.074048, 0.616]; % link 1 x-offset & 2 lengths (m)
-d = [0.141675 + b_height, 0.184, 0.138]; % link 1 y-offset + pegboard thickness, 3, 4 lengths (m)
+a = [0.0577875, 0.616]; % link 1 x-offset & 2 lengths (m)
+d = [0.141675 + b_height, 0.1814, 0.138]; % measured 2026-12-05 (m): pegboard top to J2 axis (+ pegboard), J3 to J5 axis, J5 axis to lens centre along J6 (96 + 42)
 
 cam_axis = [1;0;0];
 FK_0 = FK(q, a, d);
