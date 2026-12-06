@@ -34,7 +34,7 @@ q_init = [0;
 % theoretical reach 1.1m 65% 20% and 15% split with the last three
 % pegboard table is included for the demo due to being a raised height, and
 % object is on the table. 
-b_height = 0; %0.0127;
+b_height = 0.0127;
 
 a = [0.0577875, 0.616]; % link 1 x-offset & 2 lengths (m)
 d = [0.141675 + b_height, 0.184, 0.138]; % link 1 y-offset + pegboard thickness, 3, 4 lengths (m)
