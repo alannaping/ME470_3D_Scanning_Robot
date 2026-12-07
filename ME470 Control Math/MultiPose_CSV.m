@@ -1,9 +1,11 @@
 % CSV Multipose Write
 
-% there are 8 poses for each size
+clear;
 
-if ~exist('obj_dist', 'var'), obj_dist = 0.7; end   % object centre distance (m); set before running
-if ~exist('filename', 'var'), filename = 'Poses_p7m.csv'; end
+% there are 6 poses for each size
+
+if ~exist('obj_dist', 'var'), obj_dist = 0.9; end   % object centre distance (m); set before running
+if ~exist('filename', 'var'), filename = 'Poses_p9m.csv'; end
 size_min  = 1;
 size_max  = 11;
 size_step = 0.5;
