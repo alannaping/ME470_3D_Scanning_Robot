@@ -2,8 +2,8 @@
 
 % there are 8 poses for each size
 
-if ~exist('obj_dist', 'var'), obj_dist = 1; end   % object centre distance (m); set before running
-if ~exist('filename', 'var'), filename = 'Poses_1m.csv'; end
+if ~exist('obj_dist', 'var'), obj_dist = 0.7; end   % object centre distance (m); set before running
+if ~exist('filename', 'var'), filename = 'Poses_p7m.csv'; end
 size_min  = 1;
 size_max  = 11;
 size_step = 0.5;
