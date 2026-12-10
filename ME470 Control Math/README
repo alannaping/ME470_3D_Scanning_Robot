@@ -21,9 +21,11 @@ MultiPose_CSV
     
     Writes Poses.CSV : a set number of joint angles for a certian range of object sizes
 
-    max                 - max object size (inches)
-    min                 - min object size (inches)
-    step                - step between object sizes i.e. +.5 inches (inches)
+    obj_dist                 - distance of center of object from robot base (m)
+    filename                 - CSV filename
+    size_max                 - max object size (inches)
+    size_min                 - min object size (inches)
+    size_step                - step between object sizes i.e. +.5 inches (inches)
     
 
     Sphere_MultiPose
